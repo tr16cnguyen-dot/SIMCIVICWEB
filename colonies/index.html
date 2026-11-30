@@ -170,7 +170,7 @@ button.pcard:hover { border-color: var(--rule); }
 .field { display: grid; gap: 4px; min-width: 0; flex: 1 1 140px; }
 .field.sm { flex: 0 1 90px; }
 .field label { font-family: var(--display); font-size: .9rem; color: var(--ink-2); }
-select, input[type="number"], input[type="text"] { border: 1px solid var(--rule); background: var(--bg); border-radius: var(--r); padding: 7px 9px; width: 100%; min-width: 0; }
+select, input[type="number"], input[type="text"], input[type="email"], input[type="password"] { border: 1px solid var(--rule); background: var(--bg); border-radius: var(--r); padding: 7px 9px; width: 100%; min-width: 0; }
 .seg { display: flex; gap: 0; flex-wrap: wrap; margin-bottom: 12px; border: 1px solid var(--rule); border-radius: var(--r); width: fit-content; max-width: 100%; overflow: hidden; }
 .seg button { border: 0; border-right: 1px solid var(--line); background: var(--surface); padding: 6px 12px; font-family: var(--display); font-size: .98rem; color: var(--ink-2); }
 .seg button:last-child { border-right: 0; }
@@ -233,8 +233,18 @@ select, input[type="number"], input[type="text"] { border: 1px solid var(--rule)
 .gpick button { border: 1px solid var(--rule); background: var(--surface); border-radius: var(--r); padding: 12px; display: grid; gap: 2px; text-align: left; }
 .gpick button b { font-family: var(--display); font-weight: 400; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
 .gpick button span { font-style: italic; font-size: .82rem; color: var(--ink-3); }
+.orline { display: flex; align-items: center; gap: 10px; color: var(--ink-3); font-style: italic; font-size: .88rem; }
+.orline::before, .orline::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.gform { text-align: left; }
+.gform .row .btn { flex: 0 0 auto; }
+.acctpill { font-size: .9rem; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.keyrow { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+.keyrow .kh { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: space-between; }
+.keyrow .kh b { font-family: var(--display); font-weight: 400; font-size: 1.1rem; letter-spacing: .05em; }
+.keyrow small { color: var(--ink-3); font-style: italic; }
+.keyrow .kb { display: flex; flex-wrap: wrap; gap: 6px; }
 .glink { background: none; border: 0; color: var(--ink-3); text-decoration: underline; font-style: italic; font-size: .9rem; }
-body.student header .tabs, body.student #fs, body.student #sync, body.student #btn-live, body.student #codepill { display: none !important; }
+body.student header .tabs, body.student #fs, body.student #sync, body.student #btn-live, body.student #codepill, body.student #acctpill { display: none !important; }
 .stu { display: grid; gap: 14px; max-width: 760px; margin: 0 auto; }
 .stu-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .stu-top h2 { font-family: var(--display); font-weight: 400; font-size: clamp(1.8rem, 6vw, 2.4rem); margin: 0; display: flex; align-items: center; gap: 10px; line-height: 1.05; }
@@ -269,6 +279,7 @@ body.student header .tabs, body.student #fs, body.student #sync, body.student #b
     <div class="hspace"></div>
     <span class="codepill" id="codepill" hidden>Join code <b id="codeval"></b></span>
     <button class="btn" id="btn-live" hidden>Get a join code</button>
+    <button class="btn acctpill" id="acctpill" type="button" hidden></button>
     <div class="sync" id="sync"><i></i><span>Loading…</span></div>
     <button class="btn" id="fs">Full screen</button>
   </div>
@@ -462,6 +473,21 @@ body.student header .tabs, body.student #fs, body.student #sync, body.student #b
         </div>
         <div class="msg" id="restore-msg" hidden></div>
       </div>
+      <div class="livebox" id="acctbox" hidden>
+        <div class="side-h">Account and license</div>
+        <div class="preview" id="acct-status"></div>
+        <div class="row"><button class="btn" id="acct-signout" type="button">Sign out</button></div>
+        <div id="admin-area" hidden style="display:grid;gap:10px">
+          <div class="side-h" style="margin-top:6px">Admin: license keys</div>
+          <div id="admin-keys" style="display:grid;gap:8px"></div>
+          <div class="row">
+            <div class="field"><label for="ak-name">New key</label><input type="text" id="ak-name" placeholder="e.g. SCHOOL2027" autocomplete="off"></div>
+            <div class="field sm"><label for="ak-max">Users</label><input type="number" id="ak-max" min="1" value="1"></div>
+            <button class="btn" id="ak-create" type="button">Create key</button>
+          </div>
+          <div class="msg" id="admin-msg" hidden></div>
+        </div>
+      </div>
       <p class="foot">Each round needs: 3 food (Fish, Grain or Rice, at least 2 kinds), 1 Tools (or 1 Iron), and 1 Cloth. All met: +3 points. Each need missed: −1. Any colony-to-colony trade that round: +1. 1700 is a setup year with no needs check. Builds cost goods and earn points every time; each building has a limited number of kits for the whole class. Fish and Grain are colony food, so the ship won't buy them.</p>
     </div>
   </section>
@@ -493,6 +519,29 @@ body.student header .tabs, body.student #fs, body.student #sync, body.student #b
     </form>
     <div class="msg err" id="join-msg" hidden></div>
     <button class="glink" id="i-am-host" type="button">I'm the facilitator: open the board</button>
+  </div>
+  <div class="gcard" id="gate-auth" hidden>
+    <h1>Facilitator sign-in</h1>
+    <p class="gsub">Sign in so this game saves to your account and license key. You can pick it up on any laptop.</p>
+    <button class="btn primary" id="auth-google" type="button" style="font-size:1.1rem;padding:10px">Sign in with Google</button>
+    <div class="orline">or use your email and a password</div>
+    <form id="auth-form" class="form gform">
+      <div class="field"><label for="auth-email">Email</label><input type="email" id="auth-email" autocomplete="email" required></div>
+      <div class="field"><label for="auth-pass">Password</label><input type="password" id="auth-pass" autocomplete="current-password" minlength="6" required></div>
+      <div class="row"><button class="btn primary" type="submit">Sign in</button><button class="btn" type="button" id="auth-create">Create account</button><button class="glink" type="button" id="auth-reset">Forgot password?</button></div>
+    </form>
+    <div class="msg err" id="auth-msg" hidden></div>
+    <button class="glink" id="auth-back" type="button">I'm a student: back to the join code</button>
+  </div>
+  <div class="gcard" id="gate-key" hidden>
+    <h1>Enter your license key</h1>
+    <p class="gsub" id="key-sub"></p>
+    <form id="key-form" class="form">
+      <input type="text" id="key-input" class="gcode" style="font-size:1.6rem;letter-spacing:.15em" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="KEY" aria-label="License key">
+      <button class="btn primary" type="submit" style="font-size:1.15rem;padding:10px">Activate</button>
+    </form>
+    <div class="msg err" id="key-msg" hidden></div>
+    <button class="glink" id="key-signout" type="button">Sign out</button>
   </div>
   <div class="gcard" id="gate-pick" hidden>
     <h1>Pick your colony</h1>
@@ -661,7 +710,9 @@ const worth = (cid) => { const c = S.colonies[cid]; let w = c.coins; ALL.forEach
 const LS_KEY = "simcivic-colonies-market-v1";
 function setSync(cls, text) { const el = document.getElementById("sync"); el.className = "sync " + cls; el.querySelector("span").textContent = text; }
 function persist() {
+  S._savedAt = Date.now();
   const snapshot = JSON.parse(JSON.stringify(S));
+  if (typeof cloudSave === "function") cloudSave();
   if (mode === "db") {
     localWrites++;
     setSync("", "Saving…");
@@ -1032,7 +1083,7 @@ $("btn-undo").addEventListener("click", () => { if (!undo.length) return; S = no
 $("btn-reveal").addEventListener("click", () => commit(() => { S.revealed = !S.revealed; log("Reveal", S.revealed ? "Mystery Root revealed: it's ginseng (인삼, insam)." : "Ginseng name hidden again."); }));
 $("btn-reset").addEventListener("click", () => $("reset-confirm").hidden = false);
 $("reset-no").addEventListener("click", () => $("reset-confirm").hidden = true);
-$("reset-yes").addEventListener("click", () => { $("reset-confirm").hidden = true; undo.length = 0; stopLive(); S = newGame(); persist(); render(); show("board"); });
+$("reset-yes").addEventListener("click", () => { $("reset-confirm").hidden = true; undo.length = 0; stopLive(); S = newGame(); if (license) S.license = license; persist(); render(); show("board"); });
 $("fs").addEventListener("click", () => { const d = document; if (d.fullscreenElement) { d.exitFullscreen().catch(() => {}); } else if (d.documentElement.requestFullscreen) { d.documentElement.requestFullscreen().catch(() => {}); } });
 
 
@@ -1047,7 +1098,7 @@ const FB_CONFIG = {
   databaseURL: "https://simcivic-default-rtdb.firebaseio.com"
 };
 const ROLE_KEY = "simcivic-colonies-role";
-var role = "host", fdb = null, liveCode = null, pubTimer = null, viewers = {}, viewersRef = null, myCol = null, stuCode = null, pendingCode = null;
+var fauth = null, role = "host", fdb = null, liveCode = null, pubTimer = null, viewers = {}, viewersRef = null, myCol = null, stuCode = null, pendingCode = null;
 function lsGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
@@ -1061,8 +1112,11 @@ function loadFirebase() {
         await loadScript("https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js");
         await loadScript("https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js");
       }
+      if (!firebase.auth) await loadScript("https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js");
       if (!firebase.apps.length) firebase.initializeApp(FB_CONFIG);
-      fdb = firebase.database(); return true;
+      fdb = firebase.database();
+      try { fauth = firebase.auth(); } catch (e) { fauth = null; }
+      return true;
     } catch (e) { return false; }
   })();
   return Promise.race([load, timeout]);
@@ -1121,7 +1175,7 @@ $("btn-restore").addEventListener("click", async () => {
 });
 
 // ───────── Gate: student join flow ─────────
-function gateStep(id) { ["gate-load", "gate-code", "gate-pick"].forEach(x => $(x).hidden = x !== id); $("gate").hidden = !id; }
+function gateStep(id) { ["gate-load", "gate-code", "gate-pick", "gate-auth", "gate-key"].forEach(x => $(x).hidden = x !== id); $("gate").hidden = !id; }
 function joinErr(t) { const m = $("join-msg"); m.hidden = !t; m.textContent = t || ""; }
 $("join-code").addEventListener("input", e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""); joinErr(""); });
 $("join-form").addEventListener("submit", async ev => {
@@ -1141,7 +1195,7 @@ $("join-form").addEventListener("submit", async ev => {
 });
 $("pick-list").addEventListener("click", ev => { const b = ev.target.closest("[data-pick]"); if (b) startStudent(pendingCode, b.dataset.pick); });
 $("pick-back").addEventListener("click", () => gateStep("gate-code"));
-$("i-am-host").addEventListener("click", () => { lsSet(ROLE_KEY, { role: "host" }); gateStep(null); renderLive(); });
+$("i-am-host").addEventListener("click", () => hostEnter());
 
 function startStudent(code, colony) {
   role = "student"; stuCode = code; myCol = colony;
@@ -1214,6 +1268,220 @@ function renderStudent() {
   $("stu-leave").addEventListener("click", leaveStudent);
 }
 
+// ───────── Accounts and license keys (same Firebase paths as SimCivic Nations) ─────────
+// licenseKeys/{KEY}: { valid, maxUses, usesCount, edition: "colonies", claims: {uid: {email, at}}, colonies: {json, at, by} }
+// users/{uid}/licenses/{KEY}: the keys this account has claimed. admins/{uid} = true, or an email in ADMIN_EMAILS.
+const ADMIN_EMAILS = ["truc.nguyen@sim-civic.com"];
+const SEED_KEYS = [{ key: "RISE", maxUses: 1, label: "Rise STEM Academy" }];
+const LIC_KEY = "simcivic-colonies-license";
+var user = null, license = null, isAdmin = false, cloudTimer = null, authReady = null, authResolve = null;
+authReady = new Promise(r => { authResolve = r; });
+const san = k => String(k).replace(/[.#$\[\]\/]/g, "_");
+const normKey = k => String(k || "").trim().toUpperCase().replace(/\s+/g, "");
+const keyRef = k => fdb.ref("licenseKeys/" + san(k));
+function msgIn(id, text, ok) { const m = $(id); m.hidden = !text; m.className = "msg " + (ok ? "ok" : "err"); m.textContent = text || ""; }
+function authErr(e) {
+  const c = (e && e.code) || "";
+  if (c === "auth/operation-not-allowed") return "Email and password sign-in isn't turned on for SimCivic yet. Use Sign in with Google for now.";
+  if (c === "auth/invalid-credential" || c === "auth/wrong-password" || c === "auth/user-not-found" || c === "auth/invalid-login-credentials") return "That email and password don't match an account. Check them, or click Create account.";
+  if (c === "auth/email-already-in-use") return "That email already has an account. Click Sign in instead.";
+  if (c === "auth/weak-password") return "Use a password with at least 6 characters.";
+  if (c === "auth/invalid-email") return "That email address doesn't look right.";
+  if (c === "auth/popup-closed-by-user" || c === "auth/cancelled-popup-request") return "";
+  if (c === "auth/popup-blocked") return "The sign-in window was blocked. Allow pop-ups for this site and try again.";
+  if (c === "auth/unauthorized-domain") return "Sign-in only works on sim-civic.com.";
+  return "Sign-in didn't work: " + ((e && e.message) || "unknown error");
+}
+async function checkAdmin(u) {
+  if (!u) return false;
+  if (ADMIN_EMAILS.includes(String(u.email || "").toLowerCase()) && u.emailVerified) return true;
+  try { return (await fdb.ref("admins/" + u.uid).once("value")).val() === true; } catch (e) { return false; }
+}
+async function myKeys(u) {
+  const out = [];
+  try {
+    const v = (await fdb.ref("users/" + u.uid + "/licenses").once("value")).val() || {};
+    for (const k of Object.keys(v)) {
+      const key = (v[k] && v[k].key) || k;
+      try { if ((await keyRef(key).child("edition").once("value")).val() === "colonies") out.push(key); } catch (e) {}
+    }
+  } catch (e) {}
+  return out;
+}
+async function adminIndex() { try { return Object.keys((await fdb.ref("users/" + user.uid + "/adminKeys").once("value")).val() || {}); } catch (e) { return []; } }
+async function createKey(key, maxUses, label) {
+  const r = keyRef(key);
+  const snap = await r.once("value");
+  if (snap.exists()) {
+    const v = snap.val() || {};
+    if (v.edition !== "colonies") throw new Error("A key named " + key + " already exists for another SimCivic edition. Pick a different name.");
+  } else {
+    await r.set({ valid: true, maxUses: maxUses, usesCount: 0, edition: "colonies", label: label || "", createdAt: Date.now(), createdBy: user.email || "" });
+  }
+  await fdb.ref("users/" + user.uid + "/adminKeys/" + san(key)).set(true);
+}
+async function seedKeys() {
+  for (const k of SEED_KEYS) {
+    try { await createKey(k.key, k.maxUses, k.label); } catch (e) { console.warn("Seed key", k.key, e.message); }
+  }
+}
+async function redeem(raw) {
+  const key = normKey(raw);
+  if (!key) return "Enter a license key.";
+  let pre;
+  try { pre = (await keyRef(key).once("value")).val(); } catch (e) { return "Couldn't check that key. Check the internet connection."; }
+  if (!pre || pre.valid !== true) return "That key isn't valid. Check the spelling.";
+  if (pre.edition !== "colonies") return "That key is for a different SimCivic edition.";
+  let max = pre.maxUses != null ? pre.maxUses : 1;
+  let res;
+  try {
+    res = await keyRef(key).transaction(cur => {
+      const d = cur || pre;
+      if (!d || d.valid !== true) return;
+      if (d.claims && d.claims[user.uid]) return d;
+      const used = d.usesCount || 0; max = d.maxUses != null ? d.maxUses : 1;
+      if (used >= max) return;
+      const claims = Object.assign({}, d.claims || {});
+      claims[user.uid] = { email: user.email || "", at: Date.now() };
+      return Object.assign({}, d, { usesCount: used + 1, claims });
+    });
+  } catch (e) { return "Couldn't activate the key. Try again. (" + e.message + ")"; }
+  if (!res.committed) return "This key has already been claimed by " + max + " user" + (max === 1 ? "" : "s") + ". Ask SimCivic to add another user.";
+  try { await fdb.ref("users/" + user.uid + "/licenses/" + san(key)).set({ key, email: user.email || null, displayName: user.displayName || null, redeemedAt: Date.now(), edition: "colonies" }); }
+  catch (e) { return "The key was accepted but couldn't be saved to your account. Try again."; }
+  return null;
+}
+function cloudSave() {
+  if (!fdb || !user || !license || role !== "host") return;
+  clearTimeout(cloudTimer);
+  cloudTimer = setTimeout(() => {
+    keyRef(license).child("colonies").set({ json: JSON.stringify(S), at: S._savedAt || Date.now(), by: user.email || "" })
+      .then(() => setSync("ok", "Saved to " + license))
+      .catch(e => { console.warn("Cloud save failed", e); setSync("local", "Saved on this laptop only (couldn't reach the " + license + " save)"); });
+  }, 700);
+}
+async function activate(key) {
+  license = key; lsSet(LIC_KEY, key); lsSet(ROLE_KEY, { role: "host" }); role = "host";
+  gateStep("gate-load");
+  try {
+    const v = (await keyRef(key).child("colonies").once("value")).val();
+    const d = v && v.json ? JSON.parse(v.json) : null;
+    if (valid(d)) {
+      if (S.license !== key || (v.at || 0) >= (S._savedAt || 0)) { S = norm(d); undo.length = 0; }
+    } else if (S.license && S.license !== key) { S = newGame(); undo.length = 0; }
+  } catch (e) { console.warn("Couldn't load the saved game", e); }
+  S.license = key;
+  stopLive(); gateStep(null); persist(); render();
+  if (S.joinCode) goLive(S.joinCode); else renderLive();
+  renderAcct();
+}
+function showKeyGate(err) {
+  $("key-sub").textContent = "Signed in as " + (user.email || "your account") + ". Enter the license key SimCivic gave you. You only do this once.";
+  msgIn("key-msg", err || ""); gateStep("gate-key"); setTimeout(() => $("key-input").focus(), 50);
+}
+async function hostEnter() {
+  if (!fdb || !fauth) { lsSet(ROLE_KEY, { role: "host" }); gateStep(null); renderLive(); return; }
+  gateStep("gate-load");
+  await authReady;
+  if (!user) { msgIn("auth-msg", ""); gateStep("gate-auth"); return; }
+  isAdmin = await checkAdmin(user);
+  if (isAdmin) await seedKeys();
+  const keys = await myKeys(user);
+  let want = lsGet(LIC_KEY);
+  if (isAdmin) { const idx = await adminIndex(); if (!want || !(keys.includes(want) || idx.includes(san(want)))) want = keys[0] || idx[0] || null; }
+  else if (!keys.includes(want)) want = keys[0] || null;
+  if (!want) { showKeyGate(); return; }
+  await activate(want);
+}
+async function renderAcct() {
+  const on = !!user && role === "host";
+  $("acctbox").hidden = !on; $("acctpill").hidden = !on;
+  if (!on) return;
+  $("acctpill").textContent = (license ? license + " · " : "") + (user.email || "Signed in");
+  $("acct-status").innerHTML = `Signed in as <b>${esc(user.email || "")}</b>${isAdmin ? " (admin)" : ""}. ${license ? `This game saves to license key <b>${esc(license)}</b>, so you can open it on any laptop by signing in.` : "No license key is active."}`;
+  $("admin-area").hidden = !isAdmin;
+  if (!isAdmin) return;
+  const idx = await adminIndex();
+  const rows = await Promise.all(idx.map(async k => {
+    const [valid_, maxUses, usesCount, label, claims] = await Promise.all([
+      keyRef(k).child("valid").once("value"), keyRef(k).child("maxUses").once("value"), keyRef(k).child("usesCount").once("value"),
+      keyRef(k).child("label").once("value"), keyRef(k).child("claims").once("value")
+    ].map(p => p.then(x => x.val()).catch(() => null)));
+    const who = Object.values(claims || {}).map(c => c.email).filter(Boolean);
+    return `<div class="keyrow"><div class="kh"><b>${esc(k)}</b><small>${esc(label || "")}</small></div>
+      <small>${usesCount || 0} of ${maxUses != null ? maxUses : 1} user${maxUses === 1 ? "" : "s"} claimed${valid_ === false ? " · turned off" : ""}${who.length ? ": " + esc(who.join(", ")) : ""}</small>
+      <div class="kb"><button class="btn" type="button" data-kopen="${esc(k)}"${license === k ? " disabled" : ""}>${license === k ? "Open now" : "Open this game"}</button><button class="btn" type="button" data-kmore="${esc(k)}">Add 1 user</button></div></div>`;
+  }));
+  $("admin-keys").innerHTML = rows.join("") || '<p class="sub">No keys yet.</p>';
+}
+$("admin-keys").addEventListener("click", async ev => {
+  const o = ev.target.closest("[data-kopen]"), m = ev.target.closest("[data-kmore]");
+  if (o) { await activate(o.dataset.kopen); show("desk"); return; }
+  if (m) {
+    try { await keyRef(m.dataset.kmore).child("maxUses").transaction(v => (v || 1) + 1); msgIn("admin-msg", "Added 1 user to " + m.dataset.kmore + ".", true); }
+    catch (e) { msgIn("admin-msg", "Couldn't change the key: " + e.message); }
+    renderAcct();
+  }
+});
+$("ak-create").addEventListener("click", async () => {
+  const key = normKey($("ak-name").value), max = Math.max(1, parseInt($("ak-max").value, 10) || 1);
+  if (!/^[A-Z0-9_-]{3,40}$/.test(key)) { msgIn("admin-msg", "Use 3 to 40 letters or numbers for the key name."); return; }
+  try { await createKey(key, max, ""); msgIn("admin-msg", "Created key " + key + " for " + max + " user" + (max === 1 ? "" : "s") + ".", true); $("ak-name").value = ""; }
+  catch (e) { msgIn("admin-msg", e.message); }
+  renderAcct();
+});
+$("acctpill").addEventListener("click", () => { show("desk"); setTimeout(() => $("acctbox").scrollIntoView({ behavior: "smooth", block: "center" }), 50); });
+async function signOut() {
+  try { await fauth.signOut(); } catch (e) {}
+  lsDel(LIC_KEY); lsDel(ROLE_KEY); try { localStorage.removeItem(LS_KEY); } catch (e) {}
+  location.reload();
+}
+$("acct-signout").addEventListener("click", signOut);
+$("key-signout").addEventListener("click", signOut);
+$("auth-back").addEventListener("click", () => gateStep("gate-code"));
+$("auth-google").addEventListener("click", async () => {
+  msgIn("auth-msg", "");
+  try { const p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: "select_account" }); await fauth.signInWithPopup(p); }
+  catch (e) { msgIn("auth-msg", authErr(e)); }
+});
+$("auth-form").addEventListener("submit", async ev => {
+  ev.preventDefault(); msgIn("auth-msg", "");
+  try { await fauth.signInWithEmailAndPassword($("auth-email").value.trim(), $("auth-pass").value); }
+  catch (e) { msgIn("auth-msg", authErr(e)); }
+});
+$("auth-create").addEventListener("click", async () => {
+  msgIn("auth-msg", "");
+  const em = $("auth-email").value.trim(), pw = $("auth-pass").value;
+  if (!em || pw.length < 6) { msgIn("auth-msg", "Type your email and a password of at least 6 characters, then click Create account."); return; }
+  try { const c = await fauth.createUserWithEmailAndPassword(em, pw); try { await c.user.sendEmailVerification(); } catch (e) {} }
+  catch (e) { msgIn("auth-msg", authErr(e)); }
+});
+$("auth-reset").addEventListener("click", async () => {
+  const em = $("auth-email").value.trim();
+  if (!em) { msgIn("auth-msg", "Type your email first, then click Forgot password."); return; }
+  try { await fauth.sendPasswordResetEmail(em); msgIn("auth-msg", "Check " + em + " for a link to reset your password.", true); }
+  catch (e) { msgIn("auth-msg", authErr(e)); }
+});
+$("key-input").addEventListener("input", e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""); msgIn("key-msg", ""); });
+$("key-form").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const btn = ev.target.querySelector("button"); btn.disabled = true; btn.textContent = "Checking…";
+  const err = await redeem($("key-input").value);
+  btn.disabled = false; btn.textContent = "Activate";
+  if (err) { msgIn("key-msg", err); return; }
+  await activate(normKey($("key-input").value));
+});
+function watchAuth() {
+  if (!fauth) { authResolve(); return; }
+  let first = true;
+  fauth.onAuthStateChanged(u => {
+    user = u || null;
+    if (first) { first = false; authResolve(); return; }
+    if (user && !$("gate-auth").hidden) hostEnter();
+    renderAcct();
+  });
+}
+
 // ───────── Boot ─────────
 function loadLocal() { try { const raw = localStorage.getItem(LS_KEY); if (raw) return JSON.parse(raw); } catch (e) {} return null; }
 function valid(x) { return x && x.v === 1 && x.colonies && x.history; }
@@ -1223,10 +1491,11 @@ S = loadLocal(); S = valid(S) ? norm(S) : newGame();
 mode = "local"; setSync("local", "Connecting…"); render();
 
 loadFirebase().then(ok => {
-  if (!ok) { fdb = null; gateStep(null); renderLive(); return; }
+  if (!ok) { fdb = null; authResolve(); gateStep(null); renderLive(); return; }
+  watchAuth();
   const saved = lsGet(ROLE_KEY);
   if (saved && saved.role === "student" && saved.code && COL[saved.colony]) { startStudent(saved.code, saved.colony); return; }
-  if ((saved && saved.role === "host") || S.joinCode) { gateStep(null); if (S.joinCode) goLive(S.joinCode); else renderLive(); return; }
+  if ((saved && saved.role === "host") || S.joinCode) { hostEnter(); return; }
   gateStep("gate-code");
 });
 
