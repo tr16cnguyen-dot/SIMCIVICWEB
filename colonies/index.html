@@ -871,7 +871,7 @@ function renderDesk() {
   previews();
   $("colgrid").innerHTML = COLONIES.map(c => { const s = S.colonies[c.id]; return `<button class="colbtn" data-col="${c.id}" aria-pressed="${deskCol === c.id}"><b>${regionTag(c)}${esc(c.name)}</b><span>${s.coins} coins · ${s.points} pts</span></button>`; }).join("");
   const s = S.colonies[deskCol], n = needsFor(deskCol), c = COL[deskCol];
-  const yields = Object.entries(c.yields).map(([k, v]) => `${v} ${gname(k)}`).join(", ");
+  const yields = Object.entries(c.yields).map(([k, v]) => price(k) === null ? `${v} ${gname(k)} (starts in 1744)` : `${v} ${gname(k)}`).join(", ");
   $("store").innerHTML = `
     <div class="needs" style="margin-bottom:10px">
       <span class="${n.food ? "y" : "n"}">${n.food ? "✓" : "✗"} 3 food</span>
