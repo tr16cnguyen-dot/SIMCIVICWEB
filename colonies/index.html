@@ -489,7 +489,7 @@ body.student header .tabs, body.student #fs, body.student #sync, body.student #b
           <div class="msg" id="admin-msg" hidden></div>
         </div>
       </div>
-      <p class="foot">Each round needs: 3 food (Fish, Grain or Rice, at least 2 kinds), 1 Tools (or 1 Iron), and 1 Cloth. All met: +3 points. Each need missed: −1. Any colony-to-colony trade that round: +1. 1700 is a setup year with no needs check. Builds cost goods and earn points every time; each building has a limited number of kits for the whole class. Fish and Grain are colony food, so the ship won't buy them.</p>
+      <p class="foot">Each round needs: 3 food (Fish, Grain or Rice, at least 2 kinds), 1 Tools (or 1 Iron), and 1 Cloth. All met: +3 points. Missed 1: −2 points and a 1-coin fine. Missed 2: −4 points and a 3-coin fine. Missed 3: −6 points and a 5-coin fine. Every colony eats 3 food at the needs check even if it misses, and then only 3 leftover food carries into next year; the rest spoils. Any colony-to-colony trade that round: +1. 1700 is a setup year with no needs check. Builds cost goods or coins plus Lumber and earn points every time; each building has a limited number of kits for the whole class. Fish and Grain are colony food, so the ship won't buy them.</p>
     </div>
   </section>
 
@@ -671,6 +671,9 @@ const ERAS = [
 ];
 const LAST = ERAS.length;
 const FOOD = ["fish", "grain", "rice"];
+// Needs check: missing more needs hurts more. Fines come out of coins (never below 0).
+const PENALTY = [{ pts: 3, fine: 0 }, { pts: -2, fine: 1 }, { pts: -4, fine: 3 }, { pts: -6, fine: 5 }];
+const FOOD_KEEP = 3; // after eating, a colony can store this much food into next year; the rest spoils
 
 // ───────── State ─────────
 let S = null;
@@ -1006,18 +1009,19 @@ function endRound() {
       if (setup) { const bonus = s.tradedThisRound ? 1 : 0; s.points += bonus; s.tradedThisRound = false; summary.push({ id: c.id, miss: [], d: 0, bonus, setup: true }); return; }
       const kinds = FOOD.filter(f => inv[f] > 0);
       const total = FOOD.reduce((a, f) => a + inv[f], 0);
-      if (kinds.length >= 2 && total >= 3) {
-        const order = FOOD.slice().sort((x, y) => inv[y] - inv[x]);
-        inv[order[0]]--; inv[order[1]]--;
-        const third = FOOD.slice().sort((x, y) => inv[y] - inv[x])[0]; inv[third]--;
-      } else miss.push("food");
+      if (!(kinds.length >= 2 && total >= 3)) miss.push("food");
+      // The colony eats 3 food either way (as much as it has), from its biggest piles.
+      for (let i = 0; i < 3; i++) { const top = FOOD.slice().sort((x, y) => inv[y] - inv[x])[0]; if (inv[top] > 0) inv[top]--; }
       if (inv.tools > 0) inv.tools--; else if (inv.iron > 0) inv.iron--; else miss.push("tools");
       if (inv.cloth > 0) inv.cloth--; else miss.push("cloth");
-      let d = miss.length ? -miss.length : 3;
+      // Food spoils: keep at most FOOD_KEEP into next year.
+      let spoiled = 0;
+      while (FOOD.reduce((a, f) => a + inv[f], 0) > FOOD_KEEP) { const top = FOOD.slice().sort((x, y) => inv[y] - inv[x])[0]; inv[top]--; spoiled++; }
+      const pen = PENALTY[miss.length], d = pen.pts, fine = Math.min(pen.fine, s.coins);
       const bonus = s.tradedThisRound ? 1 : 0;
-      s.points += d + bonus; s.tradedThisRound = false;
-      summary.push({ id: c.id, miss, d, bonus });
-      log("Needs", `${c.name}: ${miss.length ? "missed " + miss.join(", ") : "all needs met"} (${d > 0 ? "+" : ""}${d})${bonus ? ", trade bonus +1" : ""}.`);
+      s.points += d + bonus; s.coins -= fine; s.tradedThisRound = false;
+      summary.push({ id: c.id, miss, d, bonus, fine, spoiled });
+      log("Needs", `${c.name}: ${miss.length ? "missed " + miss.join(", ") : "all needs met"} (${d > 0 ? "+" : ""}${d} points${fine ? ", fined " + fine + " coin" + (fine === 1 ? "" : "s") : ""})${bonus ? ", trade bonus +1" : ""}${spoiled ? ", " + spoiled + " food spoiled" : ""}.`);
     });
     S.lastSummary = { round: S.round, year: ERAS[S.round - 1].year, rows: summary };
     if (S.round >= LAST) { S.over = true; log("Round", "Final round complete. Game over."); return; }
@@ -1031,7 +1035,7 @@ function renderSummary() {
   if (!sm) { $("summary").innerHTML = ""; return; }
   $("summary").innerHTML = `<div class="subhead" style="margin-top:0">Needs check for ${sm.year} (round ${sm.round})</div>` + sm.rows.map(r => {
     const c = COL[r.id], tot = r.d + r.bonus;
-    return `<div class="sumrow"><div class="cname">${regionTag(c)}${esc(c.name)}</div><div>${r.setup ? "Setup year: no needs check" : r.miss.length ? "Missed: " + r.miss.join(", ") : "All needs met"}${r.bonus ? " · trade bonus" : ""}</div><div class="delta ${tot >= 0 ? "up" : "down"}">${tot > 0 ? "+" : ""}${tot}</div></div>`;
+    return `<div class="sumrow"><div class="cname">${regionTag(c)}${esc(c.name)}</div><div>${r.setup ? "Setup year: no needs check" : r.miss.length ? "Missed: " + r.miss.join(", ") : "All needs met"}${r.fine ? " · fined " + r.fine + " coin" + (r.fine === 1 ? "" : "s") : ""}${r.spoiled ? " · " + r.spoiled + " food spoiled" : ""}${r.bonus ? " · trade bonus" : ""}</div><div class="delta ${tot >= 0 ? "up" : "down"}">${tot > 0 ? "+" : ""}${tot}</div></div>`;
   }).join("");
 }
 
@@ -1254,13 +1258,13 @@ function renderStudent() {
       <div class="tile"><div class="tl">Coins</div><div class="tv">${s.coins}</div><div class="tn">to spend</div></div>
       <div class="tile"><div class="tl">Worth</div><div class="tv">${worth(myCol)}</div><div class="tn">coins + goods</div></div>
     </div>
-    <div class="panel"><h2>This year's needs</h2><p class="sub">Checked when the facilitator ends the round.</p>
+    <div class="panel"><h2>This year's needs</h2><p class="sub">Checked when the facilitator ends the round. All met: +3 points. Miss 1: −2 points and a 1-coin fine. Miss 2: −4 points and 3 coins. Miss 3: −6 points and 5 coins. Your colony eats 3 food either way, and only 3 leftover food keeps until next year, so trade or use extra food before the round ends.</p>
       <div class="slist">
         <div class="si"><span class="sn">3 food (2 kinds)</span><span class="sv ${n.food ? "up" : "down"}">${n.food ? "Ready ✓" : "Not yet ✗"}</span></div>
         <div class="si"><span class="sn">1 Tools or Iron</span><span class="sv ${n.tools ? "up" : "down"}">${n.tools ? "Ready ✓" : "Not yet ✗"}</span></div>
         <div class="si"><span class="sn">1 Cloth</span><span class="sv ${n.cloth ? "up" : "down"}">${n.cloth ? "Ready ✓" : "Not yet ✗"}</span></div>
       </div>
-      ${sm ? `<p class="sub" style="margin:10px 0 0">Last needs check (${S.lastSummary.year}): ${sm.setup ? "setup year" : sm.miss.length ? "missed " + esc(sm.miss.join(", ")) : "all needs met"}, ${sm.d + sm.bonus >= 0 ? "+" : ""}${sm.d + sm.bonus} points.</p>` : ""}
+      ${sm ? `<p class="sub" style="margin:10px 0 0">Last needs check (${S.lastSummary.year}): ${sm.setup ? "setup year" : sm.miss.length ? "missed " + esc(sm.miss.join(", ")) : "all needs met"}, ${sm.d + sm.bonus >= 0 ? "+" : ""}${sm.d + sm.bonus} points${sm.fine ? ", fined " + sm.fine + " coins" : ""}${sm.spoiled ? ", " + sm.spoiled + " food spoiled" : ""}.</p>` : ""}
     </div>
     <div class="panel"><h2>Our storehouse</h2><p class="sub">What we own and what the ship pays for it today.</p>
       <div class="slist">${have.length ? have.map(g => { const p = price(g.id); return `<div class="si"><span class="sn">${esc(gname(g.id))} × ${s.inv[g.id]}</span><span class="sv">${p ? (s.inv[g.id] * p) + " coins" : "—"}<small>${p ? p + " each" : g.food ? "trade with colonies" : "no buyers"}</small></span></div>`; }).join("") : '<p class="sub">Empty. Goods arrive at harvest.</p>'}</div>
