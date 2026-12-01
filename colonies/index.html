@@ -212,6 +212,8 @@ select, input[type="number"], input[type="text"], input[type="email"], input[typ
 .dl .pos { color: var(--up); border-color: color-mix(in srgb, var(--up) 45%, var(--line)); background: color-mix(in srgb, var(--up) 8%, var(--surface)); }
 .dl .neg { color: var(--down); border-color: color-mix(in srgb, var(--down) 45%, var(--line)); background: color-mix(in srgb, var(--down) 8%, var(--surface)); }
 .dl .none { color: var(--ink-3); border-color: var(--line); font-style: italic; }
+.connbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 60; background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn); border-radius: var(--r); padding: 8px 14px; font-style: italic; box-shadow: 0 4px 14px rgb(60 40 15 / .2); max-width: calc(100% - 32px); }
+.connbar.ok { background: color-mix(in srgb, var(--up) 10%, var(--surface)); color: var(--up); border-color: var(--up); }
 .invrow em { font-style: normal; font-size: .78rem; font-weight: 700; margin-left: 4px; }
 .sumrow { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 2fr) auto; gap: 10px; align-items: center; padding: 6px 10px; border-bottom: 1px dotted var(--line); font-size: .92rem; }
 .sumrow .delta { font-weight: 700; font-variant-numeric: lining-nums tabular-nums; }
@@ -1161,9 +1163,10 @@ function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
 function makeCode() { const A = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; let c = ""; for (let i = 0; i < 6; i++) c += A[Math.floor(Math.random() * A.length)]; return c; }
 function loadScript(src) { return new Promise((res, rej) => { const el = document.createElement("script"); el.src = src; el.onload = res; el.onerror = rej; document.head.appendChild(el); }); }
 function loadFirebase() {
-  const timeout = new Promise(res => setTimeout(() => res(false), 6000));
+  const timeout = new Promise(res => setTimeout(() => res(!!fdb), 15000));
   const load = (async () => {
     try {
+      if (fdb) return true;
       if (!window.firebase) {
         await loadScript("https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js");
         await loadScript("https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js");
@@ -1193,6 +1196,16 @@ async function goLive(code) {
   viewersRef = fdb.ref("games/" + code + "/viewers");
   viewersRef.on("value", snap => { viewers = snap.val() || {}; renderLive(); });
   renderLive();
+}
+function watchHostConn() {
+  if (!fdb) return;
+  let seen = false;
+  fdb.ref(".info/connected").on("value", snap => {
+    if (role !== "host") return;
+    const on = snap.val() === true;
+    if (on) { if (seen && liveCode) publish(true); seen = true; setSync("ok", license ? "Online · saving to " + license : "Online"); }
+    else if (seen) setSync("local", "Offline: changes save on this laptop and reach students when the internet is back");
+  });
 }
 function stopLive() { if (viewersRef) viewersRef.off(); viewersRef = null; liveCode = null; viewers = {}; renderLive(); }
 function renderLive() {
@@ -1238,6 +1251,7 @@ $("join-form").addEventListener("submit", async ev => {
   ev.preventDefault();
   const code = $("join-code").value.trim();
   if (code.length !== 6) return joinErr("The join code has 6 letters and numbers.");
+  if (!fdb) { joinErr(""); const ok = await loadFirebase(); if (!ok) return joinErr("Still can't reach SimCivic. Check the internet connection and try again."); }
   try {
     const snap = await fdb.ref("games/" + code + "/host").once("value");
     if (!snap.exists()) return joinErr("That code didn't match a game. Check the board and try again.");
@@ -1261,16 +1275,35 @@ function startStudent(code, colony) {
   $("view-student").hidden = false;
   gateStep(null);
   $("stu").innerHTML = `<p class="waiting">Connecting to game ${esc(code)}…</p>`;
+  if (!fdb) { stuOffline(); return; }
   const vref = fdb.ref("games/" + code + "/viewers").push();
-  vref.set({ colony, joinedAt: Date.now() }).catch(() => {});
-  vref.onDisconnect().remove();
+  // Re-announce this device every time the connection comes back, so the facilitator's count stays right.
+  fdb.ref(".info/connected").on("value", snap => {
+    const on = snap.val() === true;
+    stuConn(on);
+    if (on) { vref.onDisconnect().remove().catch(() => {}); vref.set({ colony, joinedAt: Date.now() }).catch(() => {}); }
+  });
   fdb.ref("games/" + code + "/state").on("value", snap => {
     const v = snap.val();
-    try { const d = v && v.json ? JSON.parse(v.json) : null; if (valid(d)) { S = norm(d); renderStudent(); return; } } catch (e) {}
-    $("stu").innerHTML = `<p class="waiting">Waiting for the facilitator to start the game…</p>`;
+    try { const d = v && v.json ? JSON.parse(v.json) : null; if (valid(d)) { S = norm(d); renderStudent(); stuLastAt = Date.now(); return; } } catch (e) {}
+    $("stu").innerHTML = `<p class="waiting">Waiting for the facilitator to start game ${esc(code)}…</p><p style="text-align:center"><button class="btn" type="button" id="stu-leave2">Use a different code</button></p>`;
+    $("stu-leave2").addEventListener("click", leaveStudent);
   });
 }
 function leaveStudent() { lsDel(ROLE_KEY); location.reload(); }
+var stuLastAt = 0, connTimer = null;
+function connBanner() { let el = $("connbar"); if (!el) { el = document.createElement("div"); el.id = "connbar"; el.className = "connbar"; el.setAttribute("role", "status"); document.body.appendChild(el); } return el; }
+function stuConn(on) {
+  const el = connBanner();
+  clearTimeout(connTimer);
+  if (on) { if (!el.hidden && el.textContent) { el.textContent = "Reconnected. Your colony is up to date."; el.className = "connbar ok"; connTimer = setTimeout(() => { el.hidden = true; }, 2500); } else el.hidden = true; }
+  else connTimer = setTimeout(() => { el.textContent = "Reconnecting… your colony will update when the internet comes back."; el.className = "connbar"; el.hidden = false; }, 1500);
+}
+function stuOffline() {
+  $("stu").innerHTML = `<p class="waiting">Can't reach the game right now. Check the internet connection.</p><p style="text-align:center"><button class="btn primary" type="button" id="stu-retry">Try again</button> <button class="btn" type="button" id="stu-leave3">Use a different code</button></p>`;
+  $("stu-retry").addEventListener("click", () => location.reload());
+  $("stu-leave3").addEventListener("click", leaveStudent);
+}
 
 function renderStudent() {
   if (!S || !myCol) return;
@@ -1548,9 +1581,14 @@ S = loadLocal(); S = valid(S) ? norm(S) : newGame();
 mode = "local"; setSync("local", "Connecting…"); render();
 
 loadFirebase().then(ok => {
-  if (!ok) { fdb = null; authResolve(); gateStep(null); renderLive(); return; }
-  watchAuth();
   const saved = lsGet(ROLE_KEY);
+  if (!ok) {
+    authResolve();
+    if (saved && saved.role === "student" && saved.code && COL[saved.colony]) { startStudent(saved.code, saved.colony); return; }
+    if (saved && saved.role === "host") { gateStep(null); renderLive(); return; }
+    gateStep("gate-code"); joinErr("Can't reach SimCivic right now. Check the internet, then tap Join to try again."); return;
+  }
+  watchAuth(); watchHostConn();
   if (saved && saved.role === "student" && saved.code && COL[saved.colony]) { startStudent(saved.code, saved.colony); return; }
   if ((saved && saved.role === "host") || S.joinCode) { hostEnter(); return; }
   gateStep("gate-code");
