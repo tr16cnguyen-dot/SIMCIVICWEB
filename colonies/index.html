@@ -1449,9 +1449,13 @@ function renderStudent() {
 // licenseKeys/{KEY}: { valid, maxUses, usesCount, edition: "colonies", claims: {uid: {email, at}}, colonies: {json, at, by} }
 // users/{uid}/licenses/{KEY}: the keys this account has claimed. admins/{uid} = true, or an email in ADMIN_EMAILS.
 const ADMIN_EMAILS = ["truc.nguyen@sim-civic.com"];
-const SEED_KEYS = [{ key: "RISE", maxUses: 1, label: "Rise STEM Academy" }];
+const SEED_KEYS = [{ key: "RISE", maxUses: 2, label: "Rise STEM Academy",
+  allowedEmails: ["namkyung.joh@fayette.kyschools.us", "heidi.jack@fayette.kyschools.us"],
+  expiresAt: Date.parse("2026-12-12T23:59:59-05:00") }];
+const fmtDay = t => { try { return new Date(t).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }); } catch (e) { return ""; } };
+const emailOf = u => String((u && u.email) || "").toLowerCase();
 const LIC_KEY = "simcivic-colonies-license";
-var user = null, license = null, isAdmin = false, cloudTimer = null, authReady = null, authResolve = null;
+var lastExpired = null, user = null, license = null, isAdmin = false, cloudTimer = null, authReady = null, authResolve = null;
 authReady = new Promise(r => { authResolve = r; });
 const san = k => String(k).replace(/[.#$\[\]\/]/g, "_");
 const normKey = k => String(k || "").trim().toUpperCase().replace(/\s+/g, "");
@@ -1480,26 +1484,36 @@ async function myKeys(u) {
     const v = (await fdb.ref("users/" + u.uid + "/licenses").once("value")).val() || {};
     for (const k of Object.keys(v)) {
       const key = (v[k] && v[k].key) || k;
-      try { if ((await keyRef(key).child("edition").once("value")).val() === "colonies") out.push(key); } catch (e) {}
+      try {
+        if ((await keyRef(key).child("edition").once("value")).val() !== "colonies") continue;
+        const exp = (await keyRef(key).child("expiresAt").once("value")).val();
+        if (exp && Date.now() > exp) { lastExpired = { key, at: exp }; continue; }
+        out.push(key);
+      } catch (e) {}
     }
   } catch (e) {}
   return out;
 }
 async function adminIndex() { try { return Object.keys((await fdb.ref("users/" + user.uid + "/adminKeys").once("value")).val() || {}); } catch (e) { return []; } }
-async function createKey(key, maxUses, label) {
+async function createKey(key, maxUses, label, extra) {
   const r = keyRef(key);
   const snap = await r.once("value");
   if (snap.exists()) {
     const v = snap.val() || {};
     if (v.edition !== "colonies") throw new Error("A key named " + key + " already exists for another SimCivic edition. Pick a different name.");
+    if (extra) {
+      if ((v.maxUses || 0) < maxUses) await r.child("maxUses").set(maxUses);
+      if (extra.allowedEmails) await r.child("allowedEmails").set(extra.allowedEmails);
+      if (extra.expiresAt) await r.child("expiresAt").set(extra.expiresAt);
+    }
   } else {
-    await r.set({ valid: true, maxUses: maxUses, usesCount: 0, edition: "colonies", label: label || "", createdAt: Date.now(), createdBy: user.email || "" });
+    await r.set(Object.assign({ valid: true, maxUses: maxUses, usesCount: 0, edition: "colonies", label: label || "", createdAt: Date.now(), createdBy: user.email || "" }, extra || {}));
   }
   await fdb.ref("users/" + user.uid + "/adminKeys/" + san(key)).set(true);
 }
 async function seedKeys() {
   for (const k of SEED_KEYS) {
-    try { await createKey(k.key, k.maxUses, k.label); } catch (e) { console.warn("Seed key", k.key, e.message); }
+    try { await createKey(k.key, k.maxUses, k.label, { allowedEmails: k.allowedEmails, expiresAt: k.expiresAt }); } catch (e) { console.warn("Seed key", k.key, e.message); }
   }
 }
 async function redeem(raw) {
@@ -1509,6 +1523,11 @@ async function redeem(raw) {
   try { pre = (await keyRef(key).once("value")).val(); } catch (e) { return "Couldn't check that key. Check the internet connection."; }
   if (!pre || pre.valid !== true) return "That key isn't valid. Check the spelling.";
   if (pre.edition !== "colonies") return "That key is for a different SimCivic edition.";
+  if (pre.expiresAt && Date.now() > pre.expiresAt) return "The " + key + " license ended on " + fmtDay(pre.expiresAt) + ".";
+  if (Array.isArray(pre.allowedEmails) && pre.allowedEmails.length) {
+    if (!pre.allowedEmails.includes(emailOf(user))) return "The " + key + " key is only for approved accounts. Sign in with the email SimCivic approved, or contact truc.nguyen@sim-civic.com.";
+    if (!user.emailVerified) { try { await user.sendEmailVerification(); } catch (e) {} return "Please verify your email first. We sent a link to " + user.email + ". Click it, then sign in again."; }
+  }
   let max = pre.maxUses != null ? pre.maxUses : 1;
   let res;
   try {
@@ -1516,6 +1535,8 @@ async function redeem(raw) {
       const d = cur || pre;
       if (!d || d.valid !== true) return;
       if (d.claims && d.claims[user.uid]) return d;
+      if (d.expiresAt && Date.now() > d.expiresAt) return;
+      if (Array.isArray(d.allowedEmails) && d.allowedEmails.length && !d.allowedEmails.includes(emailOf(user))) return;
       const used = d.usesCount || 0; max = d.maxUses != null ? d.maxUses : 1;
       if (used >= max) return;
       const claims = Object.assign({}, d.claims || {});
@@ -1643,7 +1664,11 @@ async function hostEnter() {
   let want = lsGet(LIC_KEY);
   if (isAdmin) { const idx = await adminIndex(); if (!want || !(keys.includes(want) || idx.includes(san(want)))) want = keys[0] || idx[0] || null; }
   else if (!keys.includes(want)) want = keys[0] || null;
-  if (!want) { showKeyGate(); return; }
+  if (!want && !isAdmin) {
+    const seed = SEED_KEYS.find(k => (k.allowedEmails || []).includes(emailOf(user)));
+    if (seed) { const err = await redeem(seed.key); if (!err) want = seed.key; else { showKeyGate(err); return; } }
+  }
+  if (!want) { showKeyGate(lastExpired ? "Your " + lastExpired.key + " license ended on " + fmtDay(lastExpired.at) + ". Contact truc.nguyen@sim-civic.com to renew." : ""); return; }
   await activate(want);
 }
 async function renderAcct() {
@@ -1656,13 +1681,15 @@ async function renderAcct() {
   if (!isAdmin) return;
   const idx = await adminIndex();
   const rows = await Promise.all(idx.map(async k => {
-    const [valid_, maxUses, usesCount, label, claims] = await Promise.all([
+    const [valid_, maxUses, usesCount, label, claims, allowed, exp] = await Promise.all([
       keyRef(k).child("valid").once("value"), keyRef(k).child("maxUses").once("value"), keyRef(k).child("usesCount").once("value"),
-      keyRef(k).child("label").once("value"), keyRef(k).child("claims").once("value")
+      keyRef(k).child("label").once("value"), keyRef(k).child("claims").once("value"), keyRef(k).child("allowedEmails").once("value"), keyRef(k).child("expiresAt").once("value")
     ].map(p => p.then(x => x.val()).catch(() => null)));
     const who = Object.values(claims || {}).map(c => c.email).filter(Boolean);
     return `<div class="keyrow"><div class="kh"><b>${esc(k)}</b><small>${esc(label || "")}</small></div>
       <small>${usesCount || 0} of ${maxUses != null ? maxUses : 1} user${maxUses === 1 ? "" : "s"} claimed${valid_ === false ? " · turned off" : ""}${who.length ? ": " + esc(who.join(", ")) : ""}</small>
+      ${allowed && allowed.length ? `<small>Approved accounts only: ${esc(allowed.join(", "))}</small>` : ""}
+      ${exp ? `<small>${Date.now() > exp ? "Ended" : "Ends"} ${esc(fmtDay(exp))}</small>` : ""}
       <div class="kb"><button class="btn" type="button" data-kopen="${esc(k)}"${license === k ? " disabled" : ""}>${license === k ? "Open now" : "Open this game"}</button><button class="btn" type="button" data-kmore="${esc(k)}">Add 1 user</button></div></div>`;
   }));
   $("admin-keys").innerHTML = rows.join("") || '<p class="sub">No keys yet.</p>';
