@@ -357,6 +357,7 @@ body.student header .tabs, body.student #fs, body.student #sync, body.student #b
         <button class="btn" id="btn-harvest">Harvest this round</button>
         <button class="btn" id="btn-undo" disabled>Undo last action</button>
         <button class="btn" id="btn-year" type="button">Change year</button>
+        <button class="btn primary" id="btn-export-top" type="button" hidden>Export game summary</button>
         <button class="btn primary" id="btn-end">End round</button>
       </div>
     </div>
@@ -547,6 +548,10 @@ body.student header .tabs, body.student #fs, body.student #sync, body.student #b
     <div class="panel">
       <h2>Ledger</h2>
       <p class="sub">Every trade, sale and point change, newest first. Recorders can check their Colony Ledger against this.</p>
+      <div class="row" style="margin-bottom:12px">
+        <button class="btn primary" id="btn-export" type="button">Export game summary</button>
+        <button class="btn" id="btn-export-csv" type="button">Download ledger as a spreadsheet (CSV)</button>
+      </div>
       <div class="log" id="log"></div>
     </div>
   </section>
@@ -793,7 +798,7 @@ function persist() {
 }
 function commit(fn) {
   undo.push(JSON.stringify(S)); if (undo.length > 25) undo.shift();
-  fn(); S.log = S.log.slice(-600);
+  fn(); S.log = S.log.slice(-4000);
   persist(); render();
 }
 function log(kind, text) { S.log.push({ r: S.round, y: ERAS[S.round - 1].year, kind, text, t: Date.now() }); }
@@ -899,9 +904,9 @@ function renderBoard() {
   const rows = COLONIES.slice().sort((a, b) => (S.colonies[b.id].points - S.colonies[a.id].points) || (worth(b.id) - worth(a.id)));
   $("lb").innerHTML = `<thead><tr><th></th><th>Colony</th><th class="r">Points</th><th class="r">Coins</th><th class="r">Worth</th><th class="r">Builds</th></tr></thead><tbody>` +
     rows.map((c, i) => { const s = S.colonies[c.id]; return `<tr><td class="rank num">${i + 1}</td><td><div class="cname">${regionTag(c)}<span>${esc(c.name)}<br><span class="rtag">${REGIONS[c.region].name}</span></span></div></td><td class="r pts">${s.points}</td><td class="r num">${s.coins}</td><td class="r num">${worth(c.id)}</td><td class="r num">${s.built.length}</td></tr>`; }).join("") + "</tbody>";
-  const lead = (fn, fmt) => { let best = null; COLONIES.forEach(c => { const v = fn(c.id); if (best === null || v > best.v) best = { c, v }; }); return best && best.v > 0 ? `<div class="aw">${esc(best.c.name)}</div><div class="av">${fmt(best.v)}</div>` : `<div class="aw">No leader yet</div><div class="av">&nbsp;</div>`; };
+  const lead = (fn, fmt, any) => { let best = null; COLONIES.forEach(c => { const v = fn(c.id); if (best === null || v > best.v) best = { c, v }; }); return best && (best.v > 0 || (any && S.round > 1)) ? `<div class="aw">${esc(best.c.name)}</div><div class="av">${fmt(best.v)}</div>` : `<div class="aw">No leader yet</div><div class="av">&nbsp;</div>`; };
   $("awards").innerHTML = [
-    ["Most Prosperous", lead(id => S.colonies[id].points, v => v + " points")],
+    ["Most Prosperous", lead(id => S.colonies[id].points, v => v + " points", true)],
     ["Richest Colony", lead(id => worth(id), v => v + " coins of worth")],
     [S.revealed ? "Ginseng Award" : "Mystery Root Award", lead(id => S.colonies[id].rootCoins, v => v + " coins from roots")],
     ["Best Trading Partner", lead(id => S.colonies[id].trades, v => v + " colony trades")]
@@ -924,6 +929,7 @@ function renderDesk() {
   $("btn-harvest").disabled = S.harvested || S.over;
   $("btn-end").disabled = S.over;
   $("btn-end").textContent = S.round === LAST ? "End final round" : "End round";
+  $("btn-export-top").hidden = !S.over; $("btn-end").hidden = !!S.over;
   $("btn-undo").disabled = !undo.length;
   fillSelect("jump-round", ERAS.map((e, i) => ({ v: String(i + 1), t: `Round ${i + 1}: ${e.year}, ${e.title}${i + 1 === S.round ? " (now)" : ""}` })));
   if (!$("jump-confirm") || $("jump-confirm").hidden) $("jump-round").value = String(S.round);
@@ -1127,6 +1133,68 @@ function renderSummary() {
     return `<div class="sumrow"><div class="cname">${regionTag(c)}${esc(c.name)}</div><div>${r.setup ? "Setup year: no needs check" : r.miss.length ? "Missed: " + r.miss.join(", ") : "All needs met"}${r.fine ? " · fined " + r.fine + " coin" + (r.fine === 1 ? "" : "s") : ""}${r.spoiled ? " · " + r.spoiled + " food spoiled" : ""}${r.bonus ? " · trade bonus" : ""}</div><div class="delta ${tot >= 0 ? "up" : "down"}">${tot > 0 ? "+" : ""}${tot}</div></div>`;
   }).join("");
 }
+
+// ───────── Export: full game summary ─────────
+function colonyStats() {
+  const st = {}; COLONIES.forEach(c => st[c.id] = { sales: 0, saleCoins: 0, buys: 0, buyCoins: 0, trades: 0, builds: [], shopCoins: 0, met: 0, missed: 0, fines: 0, spoiled: 0 });
+  const byName = Object.fromEntries(COLONIES.map(c => [c.name, c.id]));
+  const who = t => { for (const n of Object.keys(byName)) if (t.startsWith(n)) return byName[n]; return null; };
+  S.log.forEach(l => {
+    const id = who(l.text); const x = id && st[id];
+    if (l.kind === "Sale" && x) { x.sales++; const m = l.text.match(/for (\d+) coins/); if (m) x.saleCoins += +m[1]; }
+    if (l.kind === "Purchase" && x) { x.buys++; const m = l.text.match(/for (\d+) coins/); if (m) x.buyCoins += +m[1]; }
+    if (l.kind === "Shop" && x) { const m = l.text.match(/for (\d+) coin/); if (m) x.shopCoins += +m[1]; }
+    if (l.kind === "Build" && x) { const m = l.text.match(/built a (.+?) \(/); if (m) x.builds.push(m[1]); }
+    if (l.kind === "Trade") { COLONIES.forEach(c => { if (l.text.indexOf(c.name) !== -1) st[c.id].trades++; }); }
+    if (l.kind === "Needs" && x) { if (/all needs met/.test(l.text)) x.met++; else if (/missed/.test(l.text)) x.missed++; const f = l.text.match(/fined (\d+)/); if (f) x.fines += +f[1]; const sp = l.text.match(/(\d+) food spoiled/); if (sp) x.spoiled += +sp[1]; }
+  });
+  return st;
+}
+function exportSummary() {
+  const st = colonyStats();
+  const ranked = COLONIES.slice().sort((a, b) => (S.colonies[b.id].points - S.colonies[a.id].points) || (worth(b.id) - worth(a.id)));
+  const best = (fn, any) => { let b = null; COLONIES.forEach(c => { const v = fn(c.id); if (b === null || v > b.v) b = { c, v }; }); return b && (b.v > 0 || any) ? b : null; };
+  const awards = [["Most Prosperous", best(id => S.colonies[id].points, true), "points"], ["Richest Colony", best(id => worth(id)), "coins of worth"], [S.revealed ? "Ginseng Award" : "Mystery Root Award", best(id => S.colonies[id].rootCoins), "coins from roots"], ["Best Trading Partner", best(id => S.colonies[id].trades), "colony trades"]];
+  const rounds = ERAS.slice(0, S.history.length).map((e, i) => ({ e, i, logs: S.log.filter(l => l.r === i + 1) }));
+  const goodsRow = (i) => ALL.filter(g => S.history[i][g.id] != null).map(g => `<td>${esc(gname(g.id))}<b>${S.history[i][g.id]}</b></td>`).join("");
+  const kindOrder = ["Harvest", "Sale", "Purchase", "Trade", "Build", "Shop", "Points", "Fix", "Needs", "Reveal", "Round", "Live", "Save", "Backup"];
+  const roundHtml = rounds.map(({ e, i, logs }) => {
+    const groups = {}; logs.forEach(l => { (groups[l.kind] = groups[l.kind] || []).push(l.text); });
+    const kinds = Object.keys(groups).sort((a, b) => (kindOrder.indexOf(a) + 99) % 99 - (kindOrder.indexOf(b) + 99) % 99);
+    const counts = ["Sale", "Purchase", "Trade", "Build"].map(k => { const n = (groups[k] || []).length, w = ({ Sale: "sale", Purchase: "purchase", Trade: "trade", Build: "build" })[k]; return `${n} ${w}${n === 1 ? "" : "s"}`; }).join(" · ");
+    return `<section class="round"><h3><span>${e.year}</span> Round ${i + 1}: ${esc(e.title)}</h3><p class="ev">${esc(e.text)}</p>
+      <table class="prices"><tr>${goodsRow(i)}</tr></table><p class="counts">${counts}</p>
+      ${kinds.length ? kinds.map(k => `<h4>${esc(k)}</h4><ul>${groups[k].map(t => `<li>${esc(t)}</li>`).join("")}</ul>`).join("") : "<p class='none'>Nothing recorded this round.</p>"}</section>`;
+  }).join("");
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Colonies game summary ${esc(S.license || "")}</title>
+<style>body{font-family:Georgia,"Times New Roman",serif;color:#2a1f14;background:#fbf6ea;max-width:960px;margin:0 auto;padding:28px 18px 60px;line-height:1.45}
+h1{font-size:2rem;margin:0}h2{font-size:1.4rem;border-bottom:3px double #5a4630;padding-bottom:4px;margin-top:32px}h3{font-size:1.2rem;margin:0 0 4px}h3 span{color:#8a2b1d;font-size:1.5rem;margin-right:8px}h4{margin:12px 0 4px;font-size:1rem;color:#8a2b1d}
+.meta{color:#75644b;font-style:italic;margin:4px 0 0}table{border-collapse:collapse;width:100%;font-size:.92rem}th,td{border:1px solid #c9b78f;padding:5px 8px;text-align:left;vertical-align:top}th{background:#efe5cc}td.n{text-align:right;font-variant-numeric:tabular-nums}
+.awards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}.aw{border:1px solid #c9b78f;padding:10px;background:#fff8ea}.aw b{display:block;font-size:1.1rem}
+.round{border:1px solid #c9b78f;background:#fffaf0;padding:14px 16px;margin:14px 0;break-inside:avoid-page}.ev{margin:0 0 8px;color:#4e3f2c}.prices td{font-size:.78rem;white-space:nowrap}.prices td b{margin-left:4px}.counts{font-style:italic;color:#75644b;margin:6px 0}
+ul{margin:0 0 4px;padding-left:20px}li{margin:1px 0}.none{font-style:italic;color:#75644b}@media print{body{background:#fff}.round{background:#fff}}</style></head><body>
+<h1>SimCivic 13 Colonies: Game Summary</h1>
+<p class="meta">${S.license ? "License " + esc(S.license) + " · " : ""}${S.joinCode ? "Join code " + esc(S.joinCode) + " · " : ""}Rounds played: ${S.history.length} of ${LAST} (${ERAS[0].year} to ${ERAS[S.history.length - 1].year})${S.over ? " · Game complete" : " · Game in progress"} · Exported ${esc(new Date().toLocaleString())}</p>
+<h2>Final standings</h2>
+<table><tr><th>#</th><th>Colony</th><th>Region</th><th>Points</th><th>Coins</th><th>Worth</th><th>Buildings</th><th>Colony trades</th><th>Root coins</th></tr>
+${ranked.map((c, i) => { const x = S.colonies[c.id]; return `<tr><td class="n">${i + 1}</td><td>${esc(c.name)}</td><td>${REGIONS[c.region].name}</td><td class="n"><b>${x.points}</b></td><td class="n">${x.coins}</td><td class="n">${worth(c.id)}</td><td class="n">${x.built.length}</td><td class="n">${x.trades}</td><td class="n">${x.rootCoins}</td></tr>`; }).join("")}</table>
+<h2>Awards</h2><div class="awards">${awards.map(a => `<div class="aw">${esc(a[0])}<b>${a[1] ? esc(a[1].c.name) : "No winner"}</b>${a[1] ? a[1].v + " " + a[2] : ""}</div>`).join("")}</div>
+<h2>Colony activity totals</h2>
+<table><tr><th>Colony</th><th>Sales to ship</th><th>Coins earned</th><th>Ship purchases</th><th>Coins spent</th><th>Colony trades</th><th>Buildings</th><th>Artisan Shop coins</th><th>Needs met / missed</th><th>Fines</th><th>Food spoiled</th></tr>
+${COLONIES.map(c => { const x = st[c.id]; return `<tr><td>${esc(c.name)}</td><td class="n">${x.sales}</td><td class="n">${x.saleCoins}</td><td class="n">${x.buys}</td><td class="n">${x.buyCoins}</td><td class="n">${S.colonies[c.id].trades}</td><td>${x.builds.length ? esc(x.builds.join(", ")) : "None"}</td><td class="n">${x.shopCoins}</td><td class="n">${x.met} / ${x.missed}</td><td class="n">${x.fines}</td><td class="n">${x.spoiled}</td></tr>`; }).join("")}</table>
+<h2>Round by round</h2>${roundHtml}
+</body></html>`;
+  download(new Blob([html], { type: "text/html" }), `colonies-game-summary-${(S.license || "game").toLowerCase()}-${new Date().toISOString().slice(0, 10)}.html`);
+}
+function exportCsv() {
+  const q = v => `"${String(v).replace(/"/g, '""')}"`;
+  const rows = [["Round", "Year", "Type", "Colonies involved", "What happened", "Time"]].concat(S.log.map(l => [l.r, l.y, l.kind, COLONIES.filter(c => l.text.indexOf(c.name) !== -1).map(c => c.name).join("; "), l.text, l.t ? new Date(l.t).toLocaleString() : ""]));
+  download(new Blob(["﻿" + rows.map(r => r.map(q).join(",")).join("\r\n")], { type: "text/csv" }), `colonies-ledger-${(S.license || "game").toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv`);
+}
+function download(blob, name) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800); }
+$("btn-export").addEventListener("click", exportSummary);
+$("btn-export-top").addEventListener("click", exportSummary);
+$("btn-export-csv").addEventListener("click", exportCsv);
 
 // ───────── Ledger ─────────
 function renderLedger() {
