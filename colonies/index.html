@@ -1676,7 +1676,7 @@ async function renderAcct() {
   $("acctbox").hidden = !on; $("acctpill").hidden = !on;
   if (!on) return;
   $("acctpill").textContent = (license ? license + " · " : "") + (user.email || "Signed in");
-  $("acct-status").innerHTML = `Signed in as <b>${esc(user.email || "")}</b>${isAdmin ? " (admin)" : ""}. ${license ? `This game saves to license key <b>${esc(license)}</b>, so you can open it on any laptop by signing in.` : "No license key is active."}`;
+  $("acct-status").innerHTML = `Signed in as <b>${esc(user.email || "")}</b>${isAdmin ? " (admin: full access to every key, with no end date)" : ""}. ${license ? `This game saves to license key <b>${esc(license)}</b>, so you can open it on any laptop by signing in.` : "No license key is active."}`;
   $("admin-area").hidden = !isAdmin;
   if (!isAdmin) return;
   const idx = await adminIndex();
