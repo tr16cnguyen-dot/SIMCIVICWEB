@@ -259,7 +259,7 @@ select, input[type="number"], input[type="text"], input[type="email"], input[typ
 .keyrow small { color: var(--ink-3); font-style: italic; }
 .keyrow .kb { display: flex; flex-wrap: wrap; gap: 6px; }
 .glink { background: none; border: 0; color: var(--ink-3); text-decoration: underline; font-style: italic; font-size: .9rem; }
-body.student header .tabs, body.student #fs, body.student #sync, body.student #btn-live, body.student #codepill, body.student #acctpill { display: none !important; }
+body.student header .tabs, body.student #fs, body.student #sync, body.student #btn-live, body.student #codepill, body.student #acctpill, body.student #btn-save { display: none !important; }
 .stu { display: grid; gap: 14px; max-width: 760px; margin: 0 auto; }
 .stu-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .stu-top h2 { font-family: var(--display); font-weight: 400; font-size: clamp(1.8rem, 6vw, 2.4rem); margin: 0; display: flex; align-items: center; gap: 10px; line-height: 1.05; }
@@ -294,6 +294,7 @@ body.student header .tabs, body.student #fs, body.student #sync, body.student #b
     <div class="hspace"></div>
     <span class="codepill" id="codepill" hidden>Join code <b id="codeval"></b></span>
     <button class="btn" id="btn-live" hidden>Get a join code</button>
+    <button class="btn primary" id="btn-save" type="button" title="The board also saves automatically after every action">Save</button>
     <button class="btn acctpill" id="acctpill" type="button" hidden></button>
     <div class="sync" id="sync"><i></i><span>Loading…</span></div>
     <button class="btn" id="fs">Full screen</button>
@@ -490,6 +491,12 @@ body.student header .tabs, body.student #fs, body.student #sync, body.student #b
         <button class="btn primary" id="jump-yes" type="button">Yes, go there</button>
         <button class="btn" id="jump-no" type="button">Cancel</button>
       </div>
+      <div class="row" style="margin-top:14px;align-items:center">
+        <button class="btn" id="btn-backup" type="button">Download a backup file</button>
+        <label class="btn" for="restore-file" style="cursor:pointer">Load a backup file</label>
+        <input type="file" id="restore-file" accept=".json,application/json" hidden>
+      </div>
+      <div class="msg" id="backup-msg" hidden></div>
       <p class="preview" style="margin:6px 0 0">Prices move forward year by year as if each round had been played, so price changes, the Mystery Root spike and Indigo in 1744 all happen as usual. Goods, coins and points don't change, and no harvests or needs checks run for the skipped years.</p>
       <div class="livebox" id="livebox" hidden>
         <div class="side-h">Student devices</div>
@@ -1152,6 +1159,28 @@ $("end-yes").addEventListener("click", () => { $("end-confirm").hidden = true; e
 $("btn-undo").addEventListener("click", () => { if (!undo.length) return; S = norm(JSON.parse(undo.pop())); persist(); render(); });
 $("btn-reveal").addEventListener("click", () => commit(() => { S.revealed = !S.revealed; log("Reveal", S.revealed ? "Mystery Root revealed: it's ginseng (인삼, insam)." : "Ginseng name hidden again."); }));
 $("btn-reset").addEventListener("click", () => $("reset-confirm").hidden = false);
+$("btn-save").addEventListener("click", () => { if (typeof saveNow === "function") saveNow(); });
+$("btn-backup").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify(S, null, 1)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+  a.download = "colonies-backup-" + ERAS[S.round - 1].year + "-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-") + ".json";
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  const m = $("backup-msg"); m.hidden = false; m.className = "msg ok"; m.textContent = "Backup downloaded. Keep it somewhere safe; Load a backup file puts the game back exactly as it was.";
+});
+$("restore-file").addEventListener("change", ev => {
+  const f = ev.target.files && ev.target.files[0]; if (!f) return;
+  const m = $("backup-msg"); m.hidden = false;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try { const d = JSON.parse(rd.result); if (!valid(d)) throw new Error("bad");
+      const keepCode = S.joinCode, keepLic = S.license;
+      commit(() => { S = norm(d); if (keepLic) S.license = keepLic; if (keepCode && !S.joinCode) S.joinCode = keepCode; log("Backup", "Game loaded from a backup file."); });
+      m.className = "msg ok"; m.textContent = "Backup loaded. The board and student devices now show the saved game.";
+    } catch (e) { m.className = "msg err"; m.textContent = "That file isn't a Colonies backup."; }
+    ev.target.value = "";
+  };
+  rd.readAsText(f);
+});
 $("btn-jump").addEventListener("click", () => {
   const t = +$("jump-round").value;
   if (t === S.round) { $("jump-confirm").hidden = true; return; }
@@ -1475,12 +1504,28 @@ async function redeem(raw) {
   catch (e) { return "The key was accepted but couldn't be saved to your account. Try again."; }
   return null;
 }
+function timeNow() { try { return new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; } }
+async function saveNow() {
+  const btn = $("btn-save"); btn.disabled = true; btn.textContent = "Saving…";
+  S._savedAt = Date.now();
+  let where = "this laptop";
+  try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) { where = ""; }
+  publish(true);
+  if (fdb && user && license) {
+    clearTimeout(cloudTimer);
+    try { await keyRef(license).child("colonies").set({ json: JSON.stringify(S), at: S._savedAt, by: user.email || "" }); where = license + " (your account)"; }
+    catch (e) { console.warn(e); }
+  }
+  btn.disabled = false; btn.textContent = "Saved ✓";
+  setSync(where ? "ok" : "local", where ? "Saved to " + where + " at " + timeNow() : "Couldn't save on this device");
+  setTimeout(() => { btn.textContent = "Save"; }, 2000);
+}
 function cloudSave() {
   if (!fdb || !user || !license || role !== "host") return;
   clearTimeout(cloudTimer);
   cloudTimer = setTimeout(() => {
     keyRef(license).child("colonies").set({ json: JSON.stringify(S), at: S._savedAt || Date.now(), by: user.email || "" })
-      .then(() => setSync("ok", "Saved to " + license))
+      .then(() => setSync("ok", "Saved to " + license + " at " + timeNow()))
       .catch(e => { console.warn("Cloud save failed", e); setSync("local", "Saved on this laptop only (couldn't reach the " + license + " save)"); });
   }, 700);
 }
