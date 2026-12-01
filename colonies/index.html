@@ -548,7 +548,7 @@ body.student header .tabs, body.student #fs, body.student #sync, body.student #b
     <div class="panel">
       <h2>Ledger</h2>
       <p class="sub">Every trade, sale and point change, newest first. Recorders can check their Colony Ledger against this.</p>
-      <div class="row" style="margin-bottom:12px">
+      <div class="row" id="export-row" hidden style="margin-bottom:12px">
         <button class="btn primary" id="btn-export" type="button">Export game summary</button>
         <button class="btn" id="btn-export-csv" type="button">Download ledger as a spreadsheet (CSV)</button>
       </div>
@@ -929,7 +929,7 @@ function renderDesk() {
   $("btn-harvest").disabled = S.harvested || S.over;
   $("btn-end").disabled = S.over;
   $("btn-end").textContent = S.round === LAST ? "End final round" : "End round";
-  $("btn-export-top").hidden = !S.over; $("btn-end").hidden = !!S.over;
+  $("btn-export-top").hidden = !S.over; $("btn-end").hidden = !!S.over; $("export-row").hidden = !S.over;
   $("btn-undo").disabled = !undo.length;
   fillSelect("jump-round", ERAS.map((e, i) => ({ v: String(i + 1), t: `Round ${i + 1}: ${e.year}, ${e.title}${i + 1 === S.round ? " (now)" : ""}` })));
   if (!$("jump-confirm") || $("jump-confirm").hidden) $("jump-round").value = String(S.round);
