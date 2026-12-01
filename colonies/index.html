@@ -459,7 +459,7 @@ body.student header .tabs, body.student #fs, body.student #sync, body.student #b
             <div class="field"><label for="bd-pay">Pay with</label><select id="bd-pay"><option value="cost">Goods (recipe)</option><option value="shop">Coins + Lumber (Artisan Shop)</option></select></div>
           </div>
           <div class="preview" id="bd-prev"></div>
-          <div><button class="btn primary" type="submit">Record build</button></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" type="submit">Record build</button><button class="btn" type="button" id="btn-unbuild">Remove and refund</button></div>
         </form>
         <form class="form" id="f-shop" hidden>
           <div class="row">
@@ -972,7 +972,8 @@ function previews() {
     const bl = BLD[bdw], s = S.colonies[bdc], pay = $("bd-pay").value, cost = bl[pay];
     const parts = Object.entries(cost).map(([k, q]) => { const have = k === "coins" ? s.coins : s.inv[k]; return `<span class="${have >= q ? "up" : "down"}">${q} ${k === "coins" ? "coins" : esc(gname(k))} (has ${have})</span>`; });
     const left = kitsLeft(bdw), mine = builtCount(bdc, bdw);
-    $("bd-prev").innerHTML = left <= 0 ? `No ${esc(bl.name)} kits are left.` : `${esc(COL[bdc].name)} has built ${mine}. ${left} kit${left === 1 ? "" : "s"} left for the class. ${pay === "shop" ? "Artisan Shop price" : "Goods recipe"}: ${parts.join(", ")}. Earns <b>+${bl.pts} points</b>. ${pay === "shop" ? "Or pay with goods: " + esc(costTxt(bl.cost)) + "." : "Or buy at the Artisan Shop: " + esc(costTxt(bl.shop)) + "."}<br>Craft kit to hand over: <b>${esc(KITS[bdw])}</b>.`;
+    const rp = mine ? lastPaid(bdc, bdw) : null, rmTxt = mine ? `<br>Remove and refund gives back <b>${esc(costTxt(rp.paid))}</b> and takes away ${bl.pts} points.` : "";
+    $("bd-prev").innerHTML = (left <= 0 ? `No ${esc(bl.name)} kits are left.${mine ? " " + esc(COL[bdc].name) + " has built " + mine + "." : ""}` : `${esc(COL[bdc].name)} has built ${mine}. ${left} kit${left === 1 ? "" : "s"} left for the class. ${pay === "shop" ? "Artisan Shop price" : "Goods recipe"}: ${parts.join(", ")}. Earns <b>+${bl.pts} points</b>. ${pay === "shop" ? "Or pay with goods: " + esc(costTxt(bl.cost)) + "." : "Or buy at the Artisan Shop: " + esc(costTxt(bl.shop)) + "."}<br>Craft kit to hand over: <b>${esc(KITS[bdw])}</b>.`) + rmTxt;
   }
   const shc = $("sh-col").value, shi = $("sh-item").value, shq = Math.max(0, Math.floor(+$("sh-qty").value || 0));
   if (shc && shi) {
@@ -1037,10 +1038,31 @@ function doBuild(ev) {
   if (short.length) return say(`${COL[c].name} still needs: ${short.join(", ")}.`);
   commit(() => {
     Object.entries(cost).forEach(([k, q]) => { if (k === "coins") s.coins -= q; else s.inv[k] -= q; });
-    s.built.push(w); s.points += bl.pts;
+    s.built.push(w); s.points += bl.pts; (s.builtPaid = s.builtPaid || []).push({ id: w, paid: Object.assign({}, cost), pay });
     log("Build", `${COL[c].name} built a ${bl.name} (+${bl.pts})${pay === "shop" ? ", bought at the Artisan Shop for " + costTxt(cost) : ""}.`);
   });
   say(`${COL[c].name} built a ${bl.name}: +${bl.pts} points. Hand over the kit: ${KITS[w]}.`, true);
+}
+function lastPaid(c, w) {
+  const s = S.colonies[c], arr = s.builtPaid || [];
+  for (let i = arr.length - 1; i >= 0; i--) if (arr[i].id === w) return { i, paid: arr[i].paid, pay: arr[i].pay };
+  return { i: -1, paid: Object.assign({}, BLD[w].cost), pay: "cost" };
+}
+function disarmUnbuild() { const b = $("btn-unbuild"); if (b && b.dataset.arm) { delete b.dataset.arm; b.textContent = "Remove and refund"; b.classList.remove("danger"); } }
+function doUnbuild() {
+  const c = $("bd-col").value, w = $("bd-what").value, bl = BLD[w], s = S.colonies[c], btn = $("btn-unbuild");
+  if (!builtCount(c, w)) { disarmUnbuild(); return say(`${COL[c].name} hasn't built a ${bl.name}, so there's nothing to remove.`); }
+  const rp = lastPaid(c, w);
+  if (btn.dataset.arm !== c + "|" + w) { btn.dataset.arm = c + "|" + w; btn.textContent = `Click again to remove 1 ${bl.name}`; btn.classList.add("danger"); return say(`Remove 1 ${bl.name} from ${COL[c].name}? They get back ${costTxt(rp.paid)} and lose ${bl.pts} points. Click the button again to confirm.`); }
+  disarmUnbuild();
+  commit(() => {
+    s.built.splice(s.built.lastIndexOf(w), 1);
+    if (rp.i >= 0) s.builtPaid.splice(rp.i, 1);
+    Object.entries(rp.paid).forEach(([k, q]) => { if (k === "coins") s.coins += q; else s.inv[k] += q; });
+    s.points -= bl.pts;
+    log("Build", `${COL[c].name} removed a ${bl.name} (−${bl.pts}) and got back ${costTxt(rp.paid)}.`);
+  });
+  say(`Removed 1 ${bl.name} from ${COL[c].name}: refunded ${costTxt(rp.paid)}, −${bl.pts} points. Collect the kit back for the shop.`, true);
 }
 function doShop(ev) {
   ev.preventDefault();
@@ -1238,6 +1260,8 @@ $("f-sell").addEventListener("submit", doSell);
 $("f-buy").addEventListener("submit", doBuy);
 $("f-trade").addEventListener("submit", doTrade);
 $("f-points").addEventListener("submit", doPoints);
+$("btn-unbuild").addEventListener("click", doUnbuild);
+["bd-col", "bd-what", "bd-pay"].forEach(id => $(id).addEventListener("change", disarmUnbuild));
 $("f-build").addEventListener("submit", doBuild);
 $("f-shop").addEventListener("submit", doShop);
 $("btn-harvest").addEventListener("click", doHarvest);
