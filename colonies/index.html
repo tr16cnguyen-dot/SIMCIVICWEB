@@ -214,6 +214,15 @@ select, input[type="number"], input[type="text"], input[type="email"], input[typ
 .dl .none { color: var(--ink-3); border-color: var(--line); font-style: italic; }
 .connbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 60; background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn); border-radius: var(--r); padding: 8px 14px; font-style: italic; box-shadow: 0 4px 14px rgb(60 40 15 / .2); max-width: calc(100% - 32px); }
 .connbar.ok { background: color-mix(in srgb, var(--up) 10%, var(--surface)); color: var(--up); border-color: var(--up); }
+#savedlg { border: 1px solid var(--rule); outline: 1px solid var(--rule); outline-offset: -5px; border-radius: var(--r); background: var(--surface); color: var(--ink); padding: 20px 22px; width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow-y: auto; box-shadow: 0 10px 40px rgb(40 25 10 / .35); }
+#savedlg::backdrop { background: rgb(40 28 14 / .45); }
+#savedlg h2 { font-family: var(--display); font-weight: 400; font-size: 1.7rem; margin: 0 0 4px; }
+.slots { display: grid; gap: 6px; margin-top: 8px; }
+.slot { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); }
+.slot b { font-family: var(--display); font-weight: 400; font-size: 1.08rem; display: block; overflow-wrap: anywhere; }
+.slot small { color: var(--ink-3); font-style: italic; }
+.slot .sb { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.slot .sc { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-style: italic; color: var(--warn); }
 .invrow em { font-style: normal; font-size: .78rem; font-weight: 700; margin-left: 4px; }
 .sumrow { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 2fr) auto; gap: 10px; align-items: center; padding: 6px 10px; border-bottom: 1px dotted var(--line); font-size: .92rem; }
 .sumrow .delta { font-weight: 700; font-variant-numeric: lining-nums tabular-nums; }
@@ -541,6 +550,19 @@ body.student header .tabs, body.student #fs, body.student #sync, body.student #b
     </div>
   </section>
 </main>
+
+<dialog id="savedlg" aria-labelledby="savedlg-h">
+  <h2 id="savedlg-h">Saved games</h2>
+  <p class="sub" id="save-where" style="margin:0 0 12px"></p>
+  <form id="save-form" class="row" style="margin-bottom:6px">
+    <div class="field"><label for="save-name">Name this save</label><input type="text" id="save-name" maxlength="60" autocomplete="off"></div>
+    <button class="btn primary" type="submit">Save now</button>
+  </form>
+  <div class="msg" id="save-msg" hidden></div>
+  <div class="side-h" style="margin-top:10px">Load a save</div>
+  <div class="slots" id="slots"><p class="sub">Loading…</p></div>
+  <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" type="button" id="save-close">Close</button></div>
+</dialog>
 
 <div id="gate">
   <div class="gcard" id="gate-load"><p class="gsub">Loading the Colonial Market Board…</p></div>
@@ -1159,7 +1181,7 @@ $("end-yes").addEventListener("click", () => { $("end-confirm").hidden = true; e
 $("btn-undo").addEventListener("click", () => { if (!undo.length) return; S = norm(JSON.parse(undo.pop())); persist(); render(); });
 $("btn-reveal").addEventListener("click", () => commit(() => { S.revealed = !S.revealed; log("Reveal", S.revealed ? "Mystery Root revealed: it's ginseng (인삼, insam)." : "Ginseng name hidden again."); }));
 $("btn-reset").addEventListener("click", () => $("reset-confirm").hidden = false);
-$("btn-save").addEventListener("click", () => { if (typeof saveNow === "function") saveNow(); });
+$("btn-save").addEventListener("click", () => openSaves());
 $("btn-backup").addEventListener("click", () => {
   const blob = new Blob([JSON.stringify(S, null, 1)], { type: "application/json" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
@@ -1520,6 +1542,66 @@ async function saveNow() {
   setSync(where ? "ok" : "local", where ? "Saved to " + where + " at " + timeNow() : "Couldn't save on this device");
   setTimeout(() => { btn.textContent = "Save"; }, 2000);
 }
+// ───────── Named saves (on the license key when signed in, otherwise on this laptop) ─────────
+const SLOTS_LS = "simcivic-colonies-saves";
+const slotCloud = () => !!(fdb && user && license);
+function fmtWhen(t) { try { return new Date(t).toLocaleString([], { weekday: "short", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; } }
+function defaultName() { return ERAS[S.round - 1].year + " · " + fmtWhen(Date.now()); }
+async function listSlots() {
+  if (slotCloud()) { try { const v = (await keyRef(license).child("colonySaves").once("value")).val() || {}; return Object.entries(v).map(([id, x]) => Object.assign({ id }, x)); } catch (e) { console.warn(e); } }
+  const v = lsGet(SLOTS_LS) || {}; return Object.entries(v).map(([id, x]) => Object.assign({ id }, x));
+}
+async function writeSlot(id, data) {
+  if (slotCloud()) { await keyRef(license).child("colonySaves/" + id).set(data); return; }
+  const v = lsGet(SLOTS_LS) || {}; if (data === null) delete v[id]; else v[id] = data; lsSet(SLOTS_LS, v);
+}
+function saveMsg(t, ok) { const m = $("save-msg"); m.hidden = !t; m.className = "msg " + (ok ? "ok" : "err"); m.textContent = t || ""; }
+async function renderSlots() {
+  const list = (await listSlots()).sort((a, b) => (b.at || 0) - (a.at || 0));
+  $("slots").innerHTML = list.length ? list.map(x => `<div class="slot" data-slot="${esc(x.id)}"><div><b>${esc(x.name || "Untitled save")}</b><small>${esc(fmtWhen(x.at))} · Round ${x.round || "?"}, ${x.year || ""}${x.by ? " · " + esc(x.by) : ""}</small></div>
+    <div class="sb"><button class="btn" type="button" data-sload="${esc(x.id)}">Load</button><button class="btn danger" type="button" data-sdel="${esc(x.id)}">Delete</button></div></div>`).join("")
+    : '<p class="sub">No saves yet. Name one above and click Save now.</p>';
+}
+async function openSaves() {
+  $("save-where").textContent = slotCloud() ? `Saves are kept on license key ${license}, so you can load them on any laptop by signing in. The board also saves automatically after every action.` : "Saves are kept on this laptop. Sign in as the facilitator to keep them on your license key instead. The board also saves automatically after every action.";
+  $("save-name").value = defaultName(); saveMsg("");
+  const d = $("savedlg"); if (d.showModal) d.showModal(); else d.setAttribute("open", "");
+  await renderSlots();
+}
+$("save-close").addEventListener("click", () => { const d = $("savedlg"); if (d.close) d.close(); else d.removeAttribute("open"); });
+$("save-form").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const name = $("save-name").value.trim() || defaultName();
+  const id = "s" + Date.now().toString(36);
+  try {
+    await writeSlot(id, { name, at: Date.now(), round: S.round, year: ERAS[S.round - 1].year, by: (user && user.email) || "", json: JSON.stringify(S) });
+    await saveNow();
+    saveMsg(`Saved "${name}".`, true); $("save-name").value = defaultName(); await renderSlots();
+  } catch (e) { saveMsg("Couldn't save: " + e.message); }
+});
+$("slots").addEventListener("click", async ev => {
+  const L = ev.target.closest("[data-sload]"), D = ev.target.closest("[data-sdel]"), Y = ev.target.closest("[data-syes]"), N = ev.target.closest("[data-sno]");
+  const row = ev.target.closest("[data-slot]"); if (!row) return;
+  const id = row.dataset.slot;
+  if (N) { const c = row.querySelector(".sc"); if (c) c.remove(); return; }
+  if (L || D) {
+    const old = row.querySelector(".sc"); if (old) old.remove();
+    const c = document.createElement("div"); c.className = "sc";
+    c.innerHTML = L ? `Load this save? The game on the board is replaced. (Undo last action can bring it back.) <button class="btn primary" type="button" data-syes="load">Yes, load it</button><button class="btn" type="button" data-sno="1">Cancel</button>`
+                    : `Delete this save for good? <button class="btn danger" type="button" data-syes="del">Yes, delete</button><button class="btn" type="button" data-sno="1">Cancel</button>`;
+    row.appendChild(c); return;
+  }
+  if (Y) {
+    const list = await listSlots(), x = list.find(z => z.id === id); if (!x) return;
+    if (Y.dataset.syes === "del") { await writeSlot(id, null); saveMsg(`Deleted "${x.name}".`, true); await renderSlots(); return; }
+    try {
+      const d = JSON.parse(x.json); if (!valid(d)) throw new Error("bad");
+      const keepCode = S.joinCode, keepLic = S.license;
+      commit(() => { S = norm(d); if (keepLic) S.license = keepLic; if (keepCode) S.joinCode = keepCode; log("Save", `Loaded the save "${x.name}" (${x.year}).`); });
+      saveMsg(`Loaded "${x.name}". The board and student devices now show it.`, true);
+    } catch (e) { saveMsg("That save couldn't be loaded."); }
+  }
+});
 function cloudSave() {
   if (!fdb || !user || !license || role !== "host") return;
   clearTimeout(cloudTimer);
