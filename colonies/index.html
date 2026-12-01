@@ -356,6 +356,7 @@ body.student header .tabs, body.student #fs, body.student #sync, body.student #b
       <div class="rb-actions">
         <button class="btn" id="btn-harvest">Harvest this round</button>
         <button class="btn" id="btn-undo" disabled>Undo last action</button>
+        <button class="btn" id="btn-year" type="button">Change year</button>
         <button class="btn primary" id="btn-end">End round</button>
       </div>
     </div>
@@ -1211,6 +1212,7 @@ $("btn-jump").addEventListener("click", () => {
     : `Go back to ${ERAS[t - 1].year} (round ${t})? Price history after that year is cleared and new prices are set. Goods, coins and points stay as they are.`;
   $("jump-confirm").hidden = false;
 });
+$("btn-year").addEventListener("click", () => { const r = $("jump-round"); r.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => r.focus(), 350); r.closest(".row").animate([{ background: "var(--warn-soft)" }, { background: "transparent" }], { duration: 1600 }); });
 $("jump-no").addEventListener("click", () => $("jump-confirm").hidden = true);
 $("jump-yes").addEventListener("click", () => {
   $("jump-confirm").hidden = true;
