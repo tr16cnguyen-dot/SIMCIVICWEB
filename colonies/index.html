@@ -343,7 +343,7 @@ body.student header .tabs, body.student #fs, body.student #sync, body.student #b
     <div class="desk" style="margin-top:18px">
       <div class="panel">
         <h2>Record an action</h2>
-        <p class="sub">Every action updates the board right away. Builds: Homes and Fort (2 Lumber, +2), Meeting House (2 Lumber, 1 Tools, +3), Wharf (3 Lumber, 1 Iron, +3), Gristmill (2 Lumber, 1 Iron, 2 Grain, +4), Market Hall (2 Lumber, 6 coins, +4), Schoolhouse (2 Lumber, 1 Tools, 1 Whale Oil, +4), Shipyard (3 Lumber, 1 Naval Stores, 1 Iron, +5), Print Shop (1 each Lumber, Iron, Tools, Whale Oil, Cloth, +5). Each build comes with a craft kit to hand over. Every colony gets a free starter kit on Day 1: a cardboard base plus green and blue paper.</p>
+        <p class="sub">Every action updates the board right away. Each building can be paid two ways: its goods recipe, or the Artisan Shop price in coins plus Lumber. Every kit needs at least 1 Lumber either way. Homes and Fort: 2 Lumber, or 1 Lumber + 4 coins (+2). Meeting House: 2 Lumber, 1 Tools, or 1 Lumber + 7 coins (+3). Wharf: 3 Lumber, 1 Iron, or 1 Lumber + 8 coins (+3). Gristmill: 2 Lumber, 1 Iron, 2 Grain, or 1 Lumber + 10 coins (+4). Market Hall: 2 Lumber, 6 coins, or 1 Lumber + 9 coins (+4). Schoolhouse: 2 Lumber, 1 Tools, 1 Whale Oil, or 1 Lumber + 10 coins (+4). Shipyard: 3 Lumber, 1 Naval Stores, 1 Iron, or 2 Lumber + 10 coins (+5). Print Shop: 1 each Lumber, Iron, Tools, Whale Oil, Cloth, or 1 Lumber + 12 coins (+5). Each build comes with a craft kit to hand over. Every colony gets a free starter kit on Day 1: a cardboard base plus green and blue paper.</p>
         <div class="seg" role="group" aria-label="Action type">
           <button aria-pressed="true" data-act="sell">Sell to ship</button>
           <button aria-pressed="false" data-act="buy">Buy from ship</button>
@@ -427,6 +427,7 @@ body.student header .tabs, body.student #fs, body.student #sync, body.student #b
           <div class="row">
             <div class="field"><label for="bd-col">Colony</label><select id="bd-col"></select></div>
             <div class="field"><label for="bd-what">Building</label><select id="bd-what"></select></div>
+            <div class="field"><label for="bd-pay">Pay with</label><select id="bd-pay"><option value="cost">Goods (recipe)</option><option value="shop">Coins + Lumber (Artisan Shop)</option></select></div>
           </div>
           <div class="preview" id="bd-prev"></div>
           <div><button class="btn primary" type="submit">Record build</button></div>
@@ -597,16 +598,18 @@ const COLONIES = [
 const COL = Object.fromEntries(COLONIES.map(c => [c.id, c]));
 const START_COINS = 15;
 const BUILDS = [
-  { id: "homes", kits: 20, name: "Homes and Fort", pts: 2, cost: { lumber: 2 } },
-  { id: "meeting", kits: 18, name: "Meeting House", pts: 3, cost: { lumber: 2, tools: 1 } },
-  { id: "wharf", kits: 6, name: "Wharf", pts: 3, cost: { lumber: 3, iron: 1 } },
-  { id: "gristmill", kits: 5, name: "Gristmill", pts: 4, cost: { lumber: 2, iron: 1, grain: 2 } },
-  { id: "market", kits: 9, name: "Market Hall", pts: 4, cost: { lumber: 2, coins: 6 } },
-  { id: "school", kits: 9, name: "Schoolhouse", pts: 4, cost: { lumber: 2, tools: 1, whale: 1 } },
-  { id: "shipyard", kits: 9, name: "Shipyard", pts: 5, cost: { lumber: 3, naval: 1, iron: 1 } },
-  { id: "print", kits: 9, name: "Print Shop", pts: 5, cost: { lumber: 1, iron: 1, tools: 1, whale: 1, cloth: 1 } }
+  { id: "homes", kits: 20, name: "Homes and Fort", pts: 2, cost: { lumber: 2 }, shop: { lumber: 1, coins: 4 } },
+  { id: "meeting", kits: 18, name: "Meeting House", pts: 3, cost: { lumber: 2, tools: 1 }, shop: { lumber: 1, coins: 7 } },
+  { id: "wharf", kits: 6, name: "Wharf", pts: 3, cost: { lumber: 3, iron: 1 }, shop: { lumber: 1, coins: 8 } },
+  { id: "gristmill", kits: 5, name: "Gristmill", pts: 4, cost: { lumber: 2, iron: 1, grain: 2 }, shop: { lumber: 1, coins: 10 } },
+  { id: "market", kits: 9, name: "Market Hall", pts: 4, cost: { lumber: 2, coins: 6 }, shop: { lumber: 1, coins: 9 } },
+  { id: "school", kits: 9, name: "Schoolhouse", pts: 4, cost: { lumber: 2, tools: 1, whale: 1 }, shop: { lumber: 1, coins: 10 } },
+  { id: "shipyard", kits: 9, name: "Shipyard", pts: 5, cost: { lumber: 3, naval: 1, iron: 1 }, shop: { lumber: 2, coins: 10 } },
+  { id: "print", kits: 9, name: "Print Shop", pts: 5, cost: { lumber: 1, iron: 1, tools: 1, whale: 1, cloth: 1 }, shop: { lumber: 1, coins: 12 } }
 ];
 const BLD = Object.fromEntries(BUILDS.map(b => [b.id, b]));
+const costTxt = (cost) => Object.entries(cost).map(([k, q]) => `${q} ${k === "coins" ? "coins" : gname(k)}`).join(", ");
+const canPay = (s, cost) => Object.entries(cost).every(([k, q]) => (k === "coins" ? s.coins : s.inv[k]) >= q);
 function builtCount(cid, bid) { return S.colonies[cid].built.filter(x => x === bid).length; }
 function kitsLeft(bid) { let used = 0; COLONIES.forEach(c => { used += builtCount(c.id, bid); }); return BLD[bid].kits - used; }
 const KITS = {
@@ -625,6 +628,10 @@ const SHOP = [
   { id: "pipes", name: "3 pipe cleaners", price: 1 },
   { id: "cotton", name: "3 cotton balls", price: 1 },
   { id: "card", name: "1 index card", price: 1 },
+  { id: "mini", name: "2 mini craft sticks", price: 1 },
+  { id: "cup", name: "1 small paper cup", price: 1 },
+  { id: "string", name: "1 piece of string", price: 1 },
+  { id: "paper", name: "1 sheet of construction paper", price: 1 },
   { id: "clay", name: "Clay ball", price: 2 },
   { id: "felt", name: "Felt square", price: 2 },
   { id: "flag", name: "Colony flag kit", price: 2 }
@@ -893,10 +900,10 @@ function previews() {
   if (bc && bg) $("buy-prev").innerHTML = `${esc(COL[bc].name)} has <b>${S.colonies[bc].coins} coins</b>. Purchase costs <b>${bq * price(bg)} coins</b>.`;
   const bdc = $("bd-col").value, bdw = $("bd-what").value;
   if (bdc && bdw) {
-    const bl = BLD[bdw], s = S.colonies[bdc];
-    const parts = Object.entries(bl.cost).map(([k, q]) => { const have = k === "coins" ? s.coins : s.inv[k]; return `<span class="${have >= q ? "up" : "down"}">${q} ${k === "coins" ? "coins" : esc(gname(k))} (has ${have})</span>`; });
+    const bl = BLD[bdw], s = S.colonies[bdc], pay = $("bd-pay").value, cost = bl[pay];
+    const parts = Object.entries(cost).map(([k, q]) => { const have = k === "coins" ? s.coins : s.inv[k]; return `<span class="${have >= q ? "up" : "down"}">${q} ${k === "coins" ? "coins" : esc(gname(k))} (has ${have})</span>`; });
     const left = kitsLeft(bdw), mine = builtCount(bdc, bdw);
-    $("bd-prev").innerHTML = left <= 0 ? `No ${esc(bl.name)} kits are left.` : `${esc(COL[bdc].name)} has built ${mine}. ${left} kit${left === 1 ? "" : "s"} left for the class. Costs ${parts.join(", ")}. Earns <b>+${bl.pts} points</b>.<br>Craft kit to hand over: <b>${esc(KITS[bdw])}</b>.`;
+    $("bd-prev").innerHTML = left <= 0 ? `No ${esc(bl.name)} kits are left.` : `${esc(COL[bdc].name)} has built ${mine}. ${left} kit${left === 1 ? "" : "s"} left for the class. ${pay === "shop" ? "Artisan Shop price" : "Goods recipe"}: ${parts.join(", ")}. Earns <b>+${bl.pts} points</b>. ${pay === "shop" ? "Or pay with goods: " + esc(costTxt(bl.cost)) + "." : "Or buy at the Artisan Shop: " + esc(costTxt(bl.shop)) + "."}<br>Craft kit to hand over: <b>${esc(KITS[bdw])}</b>.`;
   }
   const shc = $("sh-col").value, shi = $("sh-item").value, shq = Math.max(0, Math.floor(+$("sh-qty").value || 0));
   if (shc && shi) {
@@ -955,14 +962,14 @@ function doTrade(ev) {
 }
 function doBuild(ev) {
   ev.preventDefault();
-  const c = $("bd-col").value, w = $("bd-what").value, bl = BLD[w], s = S.colonies[c];
+  const c = $("bd-col").value, w = $("bd-what").value, bl = BLD[w], s = S.colonies[c], pay = $("bd-pay").value, cost = bl[pay];
   if (kitsLeft(w) <= 0) return say(`No ${bl.name} kits are left.`);
-  const short = Object.entries(bl.cost).filter(([k, q]) => (k === "coins" ? s.coins : s.inv[k]) < q).map(([k, q]) => `${q} ${k === "coins" ? "coins" : gname(k)}`);
+  const short = Object.entries(cost).filter(([k, q]) => (k === "coins" ? s.coins : s.inv[k]) < q).map(([k, q]) => `${q} ${k === "coins" ? "coins" : gname(k)}`);
   if (short.length) return say(`${COL[c].name} still needs: ${short.join(", ")}.`);
   commit(() => {
-    Object.entries(bl.cost).forEach(([k, q]) => { if (k === "coins") s.coins -= q; else s.inv[k] -= q; });
+    Object.entries(cost).forEach(([k, q]) => { if (k === "coins") s.coins -= q; else s.inv[k] -= q; });
     s.built.push(w); s.points += bl.pts;
-    log("Build", `${COL[c].name} built a ${bl.name} (+${bl.pts}).`);
+    log("Build", `${COL[c].name} built a ${bl.name} (+${bl.pts})${pay === "shop" ? ", bought at the Artisan Shop for " + costTxt(cost) : ""}.`);
   });
   say(`${COL[c].name} built a ${bl.name}: +${bl.pts} points. Hand over the kit: ${KITS[w]}.`, true);
 }
@@ -1231,7 +1238,8 @@ function renderStudent() {
     const mineN = builtCount(myCol, b.id), left = kitsLeft(b.id);
     if (left <= 0) return `<div class="si"><span class="sn">${esc(b.name)}${mineN ? " (built ×" + mineN + ")" : ""}</span><span class="sv">No kits left</span></div>`;
     const miss = Object.entries(b.cost).filter(([k, q]) => (k === "coins" ? s.coins : s.inv[k]) < q).map(([k, q]) => `${q - (k === "coins" ? s.coins : s.inv[k])} more ${k === "coins" ? "coins" : gname(k)}`);
-    const cost = Object.entries(b.cost).map(([k, q]) => `${q} ${k === "coins" ? "coins" : gname(k)}`).join(", ");
+    if (miss.length && canPay(s, b.shop)) miss.length = 0;
+    const cost = costTxt(b.cost) + " · or " + costTxt(b.shop) + " at the Artisan Shop";
     return `<div class="si"><span class="sn">${esc(b.name)}${mineN ? " (built ×" + mineN + ")" : ""}<small style="display:block;font-family:var(--body);font-style:italic;font-size:.8rem;color:var(--ink-3)">${esc(cost)} · ${left} kit${left === 1 ? "" : "s"} left</small><small style="display:block;font-family:var(--body);font-size:.78rem;color:var(--ink-3)">Kit: ${esc(KITS[b.id])}</small></span><span class="sv ${miss.length ? "" : "up"}">${miss.length ? "Need " + esc(miss.join(", ")) : "Can build now!"}<small>+${b.pts} points</small></span></div>`;
   };
   $("stu").innerHTML = `
@@ -1261,7 +1269,7 @@ function renderStudent() {
       <div class="slist">${sellable.map(marketRow).join("")}</div>
       <p class="sub" style="margin:10px 0 0">Ship sells: ${CROWN.map(g => `${g.name} ${price(g.id)}`).join(" · ")}</p>
     </div>
-    <div class="panel"><h2>Buildings</h2><p class="sub">Build as many as you can afford while kits last. Paying for a building gets your Builder its craft kit.</p><div class="slist">${BUILDS.map(buildRow).join("")}</div></div>
+    <div class="panel"><h2>Buildings</h2><p class="sub">Pay with the goods recipe, or buy the kit at the Artisan Shop for coins plus Lumber. Every kit needs at least 1 Lumber. Build as many as you can afford while kits last.</p><div class="slist">${BUILDS.map(buildRow).join("")}</div></div>
     <div class="panel"><h2>Artisan Shop</h2><p class="sub">Extra decorations for your settlement model. Ask the facilitator. Glue, tape, scissors and markers are free.</p><div class="slist">${SHOP.map(x => `<div class="si"><span class="sn">${esc(x.name)}</span><span class="sv">${x.price} coin${x.price > 1 ? "s" : ""}</span></div>`).join("")}</div></div>
     <div class="panel"><h2>Colony standings</h2><div class="slist">${ranked.map((x, i) => `<div class="si${x.id === myCol ? " me" : ""}"><span class="sn">${i + 1}. ${esc(x.name)}</span><span class="sv"><b>${S.colonies[x.id].points}</b> pts</span></div>`).join("")}</div></div>
     <div class="panel"><h2>Our recent activity</h2><div class="slist">${mine.length ? mine.map(l => `<div class="si"><span>${esc(l.text)}</span><span class="sv"><small>${l.y}</small></span></div>`).join("") : '<p class="sub">Nothing yet.</p>'}</div></div>`;
