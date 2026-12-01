@@ -481,6 +481,16 @@ body.student header .tabs, body.student #fs, body.student #sync, body.student #b
         <button class="btn danger" id="reset-yes">Yes, erase and start over</button>
         <button class="btn" id="reset-no">Cancel</button>
       </div>
+      <div class="row" style="margin-top:12px">
+        <div class="field"><label for="jump-round">Jump to a round</label><select id="jump-round"></select></div>
+        <button class="btn" id="btn-jump" type="button">Go to this round</button>
+      </div>
+      <div class="confirm" id="jump-confirm" hidden style="margin-top:10px">
+        <span id="jump-text"></span>
+        <button class="btn primary" id="jump-yes" type="button">Yes, go there</button>
+        <button class="btn" id="jump-no" type="button">Cancel</button>
+      </div>
+      <p class="preview" style="margin:6px 0 0">Prices move forward year by year as if each round had been played, so price changes, the Mystery Root spike and Indigo in 1744 all happen as usual. Goods, coins and points don't change, and no harvests or needs checks run for the skipped years.</p>
       <div class="livebox" id="livebox" hidden>
         <div class="side-h">Student devices</div>
         <div class="preview" id="live-status"></div>
@@ -885,6 +895,8 @@ function renderDesk() {
   $("btn-end").disabled = S.over;
   $("btn-end").textContent = S.round === LAST ? "End final round" : "End round";
   $("btn-undo").disabled = !undo.length;
+  fillSelect("jump-round", ERAS.map((e, i) => ({ v: String(i + 1), t: `Round ${i + 1}: ${e.year}, ${e.title}${i + 1 === S.round ? " (now)" : ""}` })));
+  if (!$("jump-confirm") || $("jump-confirm").hidden) $("jump-round").value = String(S.round);
   $("btn-reveal").textContent = S.revealed ? "Hide the name (show Mystery Root)" : "Reveal: Mystery Root is Ginseng";
   const cols = COLONIES.map(c => ({ v: c.id, t: c.name }));
   ["sell-col", "buy-col", "ta-col", "tb-col", "pt-col", "bd-col", "sh-col"].forEach(id => fillSelect(id, cols));
@@ -1140,6 +1152,28 @@ $("end-yes").addEventListener("click", () => { $("end-confirm").hidden = true; e
 $("btn-undo").addEventListener("click", () => { if (!undo.length) return; S = norm(JSON.parse(undo.pop())); persist(); render(); });
 $("btn-reveal").addEventListener("click", () => commit(() => { S.revealed = !S.revealed; log("Reveal", S.revealed ? "Mystery Root revealed: it's ginseng (인삼, insam)." : "Ginseng name hidden again."); }));
 $("btn-reset").addEventListener("click", () => $("reset-confirm").hidden = false);
+$("btn-jump").addEventListener("click", () => {
+  const t = +$("jump-round").value;
+  if (t === S.round) { $("jump-confirm").hidden = true; return; }
+  $("jump-text").textContent = t > S.round
+    ? `Skip ahead to ${ERAS[t - 1].year} (round ${t})? Prices will move forward through each year in between. No harvests or needs checks run for the skipped years.`
+    : `Go back to ${ERAS[t - 1].year} (round ${t})? Price history after that year is cleared and new prices are set. Goods, coins and points stay as they are.`;
+  $("jump-confirm").hidden = false;
+});
+$("jump-no").addEventListener("click", () => $("jump-confirm").hidden = true);
+$("jump-yes").addEventListener("click", () => {
+  $("jump-confirm").hidden = true;
+  const t = +$("jump-round").value, from = S.round;
+  if (!t || t === from) return;
+  commit(() => {
+    if (t < from) { S.history = S.history.slice(0, t - 1); S.notes = S.notes.slice(0, t - 1); }
+    else { S.history = S.history.slice(0, from); S.notes = S.notes.slice(0, from); }
+    for (let r = S.history.length + 1; r <= t; r++) { const g = genPrices(r, null); S.history.push(g.prices); S.notes.push(g.notes); }
+    S.round = t; S.harvested = false; S.sales = {}; S.over = false;
+    COLONIES.forEach(c => { S.colonies[c.id].tradedThisRound = false; });
+    log("Round", `Facilitator moved the game from ${ERAS[from - 1].year} to ${ERAS[t - 1].year}: ${ERAS[t - 1].title}.`);
+  });
+});
 $("reset-no").addEventListener("click", () => $("reset-confirm").hidden = true);
 $("reset-yes").addEventListener("click", () => { $("reset-confirm").hidden = true; undo.length = 0; stopLive(); S = newGame(); if (license) S.license = license; persist(); render(); show("board"); });
 $("fs").addEventListener("click", () => { const d = document; if (d.fullscreenElement) { d.exitFullscreen().catch(() => {}); } else if (d.documentElement.requestFullscreen) { d.documentElement.requestFullscreen().catch(() => {}); } });
