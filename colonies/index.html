@@ -200,6 +200,19 @@ select, input[type="number"], input[type="text"], input[type="email"], input[typ
 .needs .y { color: var(--up); } .needs .n { color: var(--down); }
 
 .summary { margin-top: 0; display: grid; gap: 4px; }
+.changes { padding: 14px 16px; margin-bottom: 16px; }
+.changes .ch-h { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; justify-content: space-between; }
+.changes .ch-h b { font-family: var(--display); font-weight: 400; font-size: 1.3rem; }
+.changes .ch-h span { font-style: italic; color: var(--ink-3); font-size: .88rem; }
+.chgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 14px; margin-top: 8px; }
+.chrow { display: grid; grid-template-columns: minmax(0, 9.5em) minmax(0, 1fr); gap: 8px; align-items: start; padding: 5px 0; border-bottom: 1px dotted var(--line); }
+.chrow .cname { font-size: .98rem; }
+.dl { display: flex; flex-wrap: wrap; gap: 4px; }
+.dl span { font-size: .85rem; padding: 0 7px; border-radius: 2px; border: 1px solid; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dl .pos { color: var(--up); border-color: color-mix(in srgb, var(--up) 45%, var(--line)); background: color-mix(in srgb, var(--up) 8%, var(--surface)); }
+.dl .neg { color: var(--down); border-color: color-mix(in srgb, var(--down) 45%, var(--line)); background: color-mix(in srgb, var(--down) 8%, var(--surface)); }
+.dl .none { color: var(--ink-3); border-color: var(--line); font-style: italic; }
+.invrow em { font-style: normal; font-size: .78rem; font-weight: 700; margin-left: 4px; }
 .sumrow { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 2fr) auto; gap: 10px; align-items: center; padding: 6px 10px; border-bottom: 1px dotted var(--line); font-size: .92rem; }
 .sumrow .delta { font-weight: 700; font-variant-numeric: lining-nums tabular-nums; }
 .confirm { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; border: 1px solid var(--warn); border-radius: var(--r); background: var(--warn-soft); color: var(--warn); font-style: italic; margin-bottom: 14px; }
@@ -289,6 +302,7 @@ body.student header .tabs, body.student #fs, body.student #sync, body.student #b
   <!-- BOARD -->
   <section id="view-board">
     <div class="joinbar" id="joinbar" hidden></div>
+    <div class="panel changes" id="changes-board" hidden></div>
     <div class="era" id="era"></div>
     <div class="board">
       <div class="stack">
@@ -338,6 +352,7 @@ body.student header .tabs, body.student #fs, body.student #sync, body.student #b
       <button class="btn primary" id="end-yes">Yes, end round</button>
       <button class="btn" id="end-no">Cancel</button>
     </div>
+    <div class="panel changes" id="changes-desk" hidden style="margin-top:0"></div>
     <div class="summary" id="summary"></div>
 
     <div class="desk" style="margin-top:18px">
@@ -881,6 +896,7 @@ function renderDesk() {
   previews();
   $("colgrid").innerHTML = COLONIES.map(c => { const s = S.colonies[c.id]; return `<button class="colbtn" data-col="${c.id}" aria-pressed="${deskCol === c.id}"><b>${regionTag(c)}${esc(c.name)}</b><span>${s.coins} coins · ${s.points} pts</span></button>`; }).join("");
   const s = S.colonies[deskCol], n = needsFor(deskCol), c = COL[deskCol];
+  const lcRow = S.lastChange && S.lastChange.rows.find(r => r.id === deskCol), dEm = k => { const v = lcRow && lcRow.d[k]; return v ? `<em class="${v > 0 ? "up" : "down"}" title="Change at the last harvest or needs check">${v > 0 ? "+" : "−"}${Math.abs(v)}</em>` : ""; };
   const yields = Object.entries(c.yields).map(([k, v]) => price(k) === null ? `${v} ${gname(k)} (starts in 1744)` : `${v} ${gname(k)}`).join(", ");
   $("store").innerHTML = `
     <div class="needs" style="margin-bottom:10px">
@@ -891,8 +907,8 @@ function renderDesk() {
       <span>Built: ${s.built.length ? esc(BUILDS.filter(b => s.built.includes(b.id)).map(b => b.name + (builtCount(deskCol, b.id) > 1 ? " ×" + builtCount(deskCol, b.id) : "")).join(", ")) : "nothing yet"}</span>
     </div>
     <div class="inv">
-      <div class="invrow"><span class="gn">Coins</span><span class="step"><button data-adj="coins" data-d="-1" aria-label="Remove a coin">−</button><b>${s.coins}</b><button data-adj="coins" data-d="1" aria-label="Add a coin">+</button></span></div>
-      ${ALL.map(g => `<div class="invrow"><span class="gn">${esc(gname(g.id))}</span><span class="step"><button data-adj="${g.id}" data-d="-1" aria-label="Remove one ${esc(gname(g.id))}">−</button><b>${s.inv[g.id]}</b><button data-adj="${g.id}" data-d="1" aria-label="Add one ${esc(gname(g.id))}">+</button></span></div>`).join("")}
+      <div class="invrow"><span class="gn">Coins</span><span class="step"><button data-adj="coins" data-d="-1" aria-label="Remove a coin">−</button><b>${s.coins}</b><button data-adj="coins" data-d="1" aria-label="Add a coin">+</button></span>${dEm("coins")}</div>
+      ${ALL.map(g => `<div class="invrow"><span class="gn">${esc(gname(g.id))}</span><span class="step"><button data-adj="${g.id}" data-d="-1" aria-label="Remove one ${esc(gname(g.id))}">−</button><b>${s.inv[g.id]}</b><button data-adj="${g.id}" data-d="1" aria-label="Add one ${esc(gname(g.id))}">+</button></span>${dEm(g.id)}</div>`).join("")}
     </div>`;
   renderSummary();
 }
@@ -991,17 +1007,45 @@ function doPoints(ev) {
   commit(() => { S.colonies[c].points += n; log("Points", `${COL[c].name} ${n > 0 ? "+" : ""}${n}: ${why}.`); });
   say(`Recorded ${n > 0 ? "+" : ""}${n} for ${COL[c].name}.`, true);
 }
+function snapInv() { return Object.fromEntries(COLONIES.map(c => [c.id, { coins: S.colonies[c.id].coins, inv: Object.assign({}, S.colonies[c.id].inv) }])); }
+function recordChange(before, title, note) {
+  const rows = COLONIES.map(c => {
+    const a = before[c.id], s = S.colonies[c.id], d = {};
+    if (s.coins !== a.coins) d.coins = s.coins - a.coins;
+    ALL.forEach(g => { const x = s.inv[g.id] - a.inv[g.id]; if (x) d[g.id] = x; });
+    return { id: c.id, d };
+  });
+  S.lastChange = { title, note: note || "", rows, t: Date.now() };
+}
+function chips(d, emptyText) {
+  const keys = Object.keys(d).sort((a, b) => (d[b] > 0) - (d[a] > 0) || (a === "coins" ? -1 : b === "coins" ? 1 : 0));
+  if (!keys.length) return `<span class="none">${emptyText || "no change"}</span>`;
+  return keys.map(k => `<span class="${d[k] > 0 ? "pos" : "neg"}">${d[k] > 0 ? "+" : "−"}${Math.abs(d[k])} ${k === "coins" ? "coins" : esc(gname(k))}</span>`).join("");
+}
+function renderChanges() {
+  const lc = S.lastChange;
+  ["changes-board", "changes-desk"].forEach(id => {
+    const el = $(id); if (!el) return;
+    if (!lc) { el.hidden = true; return; }
+    el.hidden = false;
+    el.innerHTML = `<div class="ch-h"><b>${esc(lc.title)}</b><span>${esc(lc.note)} Green = hand it to the colony. Red = take it back.</span></div>
+      <div class="chgrid">${lc.rows.map(r => `<div class="chrow"><div class="cname">${regionTag(COL[r.id])}${esc(COL[r.id].name)}</div><div class="dl">${chips(r.d)}</div></div>`).join("")}</div>`;
+  });
+}
 function doHarvest() {
   if (S.harvested) return;
   commit(() => {
+    const before = snapInv();
     COLONIES.forEach(c => { Object.entries(c.yields).forEach(([g, q]) => { if (price(g) !== null) S.colonies[c.id].inv[g] += q; }); });
     S.harvested = true;
+    recordChange(before, `Harvest ${ERAS[S.round - 1].year}: hand out`, "Give each colony these goods.");
     log("Harvest", `All colonies collected their ${ERAS[S.round - 1].year} harvest.`);
   });
 }
 function endRound() {
   const summary = [];
   commit(() => {
+    const before = snapInv();
     const setup = ERAS[S.round - 1].setup;
     if (setup) log("Needs", "Setup year: no needs check.");
     COLONIES.forEach(c => {
@@ -1024,6 +1068,7 @@ function endRound() {
       log("Needs", `${c.name}: ${miss.length ? "missed " + miss.join(", ") : "all needs met"} (${d > 0 ? "+" : ""}${d} points${fine ? ", fined " + fine + " coin" + (fine === 1 ? "" : "s") : ""})${bonus ? ", trade bonus +1" : ""}${spoiled ? ", " + spoiled + " food spoiled" : ""}.`);
     });
     S.lastSummary = { round: S.round, year: ERAS[S.round - 1].year, rows: summary };
+    recordChange(before, `End of ${ERAS[S.round - 1].year}: collect`, setup ? "Setup year, nothing to collect." : "Food eaten, Tools or Iron, Cloth, coin fines and spoiled food.");
     if (S.round >= LAST) { S.over = true; log("Round", "Final round complete. Game over."); return; }
     const sales = S.sales; S.round++; S.sales = {}; S.harvested = false;
     const g = genPrices(S.round, sales); S.history.push(g.prices); S.notes.push(g.notes);
@@ -1055,7 +1100,7 @@ function show(v) {
 function render() {
   if (!S) return;
   if (role === "student") { renderStudent(); return; }
-  renderEra(); renderPrices(); renderChart(); renderBoard(); renderDesk(); renderLedger();
+  renderEra(); renderPrices(); renderChart(); renderBoard(); renderDesk(); renderLedger(); renderChanges();
 }
 
 // ───────── Events ─────────
@@ -1266,7 +1311,7 @@ function renderStudent() {
       </div>
       ${sm ? `<p class="sub" style="margin:10px 0 0">Last needs check (${S.lastSummary.year}): ${sm.setup ? "setup year" : sm.miss.length ? "missed " + esc(sm.miss.join(", ")) : "all needs met"}, ${sm.d + sm.bonus >= 0 ? "+" : ""}${sm.d + sm.bonus} points${sm.fine ? ", fined " + sm.fine + " coins" : ""}${sm.spoiled ? ", " + sm.spoiled + " food spoiled" : ""}.</p>` : ""}
     </div>
-    <div class="panel"><h2>Our storehouse</h2><p class="sub">What we own and what the ship pays for it today.</p>
+    <div class="panel"><h2>Our storehouse</h2><p class="sub">What we own and what the ship pays for it today.</p>${S.lastChange ? (() => { const r = S.lastChange.rows.find(x => x.id === myCol); return `<p class="sub" style="margin:-4px 0 10px">${esc(S.lastChange.title.replace(/: (hand out|collect)$/, ""))}:</p><div class="dl" style="margin-bottom:10px">${chips(r ? r.d : {})}</div>`; })() : ""}
       <div class="slist">${have.length ? have.map(g => { const p = price(g.id); return `<div class="si"><span class="sn">${esc(gname(g.id))} × ${s.inv[g.id]}</span><span class="sv">${p ? (s.inv[g.id] * p) + " coins" : "—"}<small>${p ? p + " each" : g.food ? "trade with colonies" : "no buyers"}</small></span></div>`; }).join("") : '<p class="sub">Empty. Goods arrive at harvest.</p>'}</div>
     </div>
     <div class="panel"><h2>Market today</h2><p class="sub">What the ${esc(e.vendor)} pays per unit, highest first.</p>
