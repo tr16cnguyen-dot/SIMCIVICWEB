@@ -177,6 +177,18 @@ select, input[type="number"], input[type="text"], input[type="email"], input[typ
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
 .side { border: 1px solid var(--line); border-radius: var(--r); padding: 12px; display: grid; gap: 10px; background: var(--bg); }
 .side-h { font-family: var(--display); font-size: 1.02rem; }
+.qhead { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: end; }
+.qhead .swap { margin-bottom: 2px; }
+.qgrid { display: grid; gap: 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); }
+.qrow { display: grid; grid-template-columns: minmax(0, 1fr) 2.6em auto 4.2em auto 2.6em; gap: 6px; align-items: center; padding: 4px 8px; border-bottom: 1px dotted var(--line); }
+.qrow:last-child { border-bottom: 0; }
+.qrow .gn { font-family: var(--display); font-size: .98rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qrow .hv { text-align: center; font-variant-numeric: lining-nums tabular-nums; color: var(--ink-3); font-size: .9rem; }
+.qrow .mv { text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; font-size: .9rem; }
+.qrow button { min-width: 40px; height: 30px; border-radius: var(--r); border: 1px solid var(--rule); background: var(--surface); font-weight: 700; line-height: 1; }
+.qrow button:disabled { opacity: .35; cursor: not-allowed; }
+.qrow.on { background: var(--accent-soft); }
+.qsum { display: grid; gap: 4px; font-size: .95rem; }
 .preview { font-size: .92rem; color: var(--ink-2); min-height: 1.4em; font-style: italic; }
 .preview b, .preview span { font-style: normal; }
 .preview b { color: var(--ink); }
@@ -376,6 +388,7 @@ body.student header .tabs, body.student #fs, body.student #sync, body.student #b
         <div class="seg" role="group" aria-label="Action type">
           <button aria-pressed="true" data-act="sell">Sell to ship</button>
           <button aria-pressed="false" data-act="buy">Buy from ship</button>
+          <button aria-pressed="false" data-act="qtrade">Quick trade</button>
           <button aria-pressed="false" data-act="trade">Colony trade</button>
           <button aria-pressed="false" data-act="build">Build</button>
           <button aria-pressed="false" data-act="shop">Artisan Shop</button>
@@ -402,6 +415,17 @@ body.student header .tabs, body.student #fs, body.student #sync, body.student #b
           <div><button class="btn primary" type="submit">Record purchase</button></div>
         </form>
 
+        <form class="form" id="f-qtrade" hidden>
+          <div class="qhead">
+            <div class="field"><label for="qa-col">Colony A</label><select id="qa-col"></select></div>
+            <button class="btn swap" type="button" id="q-swap" aria-label="Swap colonies">⇄</button>
+            <div class="field"><label for="qb-col">Colony B</label><select id="qb-col"></select></div>
+          </div>
+          <p class="preview" style="margin:0">Tap → to move one from A to B, ← to move one from B to A. Mix any goods and coins on either side, then record it once.</p>
+          <div class="qgrid" id="q-grid"></div>
+          <div class="qsum preview" id="q-sum"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" type="submit">Record trade</button><button class="btn" type="button" id="q-clear">Clear</button></div>
+        </form>
         <form class="form" id="f-trade" hidden>
           <div class="side">
             <div class="side-h">First colony</div>
@@ -935,7 +959,9 @@ function renderDesk() {
   if (!$("jump-confirm") || $("jump-confirm").hidden) $("jump-round").value = String(S.round);
   $("btn-reveal").textContent = S.revealed ? "Hide the name (show Mystery Root)" : "Reveal Mystery Root";
   const cols = COLONIES.map(c => ({ v: c.id, t: c.name }));
-  ["sell-col", "buy-col", "ta-col", "tb-col", "pt-col", "bd-col", "sh-col"].forEach(id => fillSelect(id, cols));
+  ["sell-col", "buy-col", "ta-col", "tb-col", "pt-col", "bd-col", "sh-col", "qa-col", "qb-col"].forEach(id => fillSelect(id, cols));
+  if (!$("qb-col").dataset.init) { $("qb-col").value = "md"; $("qa-col").value = "va"; $("qb-col").dataset.init = 1; }
+  renderQuick();
   fillSelect("sh-item", SHOP.map(x => ({ v: x.id, t: `${x.name} (${x.price} coin${x.price > 1 ? "s" : ""})` })));
   fillSelect("bd-what", BUILDS.map(b => ({ v: b.id, t: `${b.name} (+${b.pts} points, ${kitsLeft(b.id)} kits left)` })));
   if (!$("tb-col").dataset.init) { $("tb-col").value = "va"; $("tb-col").dataset.init = 1; }
@@ -1006,6 +1032,49 @@ function doBuy(ev) {
   if (S.colonies[c].coins < cost) return say(`${COL[c].name} has ${S.colonies[c].coins} coins and needs ${cost}.`);
   commit(() => { const s = S.colonies[c]; s.coins -= cost; s.inv[g] += q; log("Purchase", `${COL[c].name} bought ${q} ${GOOD[g].name} for ${cost} coins.`); });
   say(`Recorded: ${COL[c].name} bought ${q} ${GOOD[g].name}.`, true);
+}
+// ───────── Quick trade: tap goods across between two colonies, then record once ─────────
+let qd = {};
+const QKEYS = () => ["coins"].concat(ALL.map(g => g.id));
+const qHave = (cid, k) => k === "coins" ? S.colonies[cid].coins : S.colonies[cid].inv[k];
+const qName = k => k === "coins" ? "Coins" : gname(k);
+function qSide(sign) { return QKEYS().filter(k => (qd[k] || 0) * sign > 0).map(k => `${Math.abs(qd[k])} ${k === "coins" ? (Math.abs(qd[k]) === 1 ? "coin" : "coins") : gname(k)}`); }
+function renderQuick() {
+  if (!S || !$("q-grid")) return;
+  const a = $("qa-col").value, b = $("qb-col").value;
+  if (!a || !b) return;
+  const A = COL[a].name, B = COL[b].name;
+  $("q-grid").innerHTML = QKEYS().map(k => {
+    const d = qd[k] || 0, ha = qHave(a, k) - d, hb = qHave(b, k) + d;
+    return `<div class="qrow${d ? " on" : ""}"><span class="gn">${esc(qName(k))}</span><span class="hv" title="${esc(A)} after trade">${ha}</span>
+      <button type="button" data-qk="${k}" data-qd="-1" aria-label="Move one ${esc(qName(k))} from ${esc(B)} to ${esc(A)}"${a === b || hb <= 0 ? " disabled" : ""}>←</button>
+      <span class="mv ${d > 0 ? "down" : d < 0 ? "up" : "flat"}">${d > 0 ? d + " →" : d < 0 ? "← " + (-d) : "·"}</span>
+      <button type="button" data-qk="${k}" data-qd="1" aria-label="Move one ${esc(qName(k))} from ${esc(A)} to ${esc(B)}"${a === b || ha <= 0 ? " disabled" : ""}>→</button>
+      <span class="hv" title="${esc(B)} after trade">${hb}</span></div>`;
+  }).join("");
+  const ga = qSide(1), gb = qSide(-1);
+  $("q-sum").innerHTML = a === b ? "Pick two different colonies." :
+    `<span>Numbers show what each colony will have after the trade (${esc(A)} on the left, ${esc(B)} on the right).</span>
+     <span><b>${esc(A)}</b> gives: ${ga.length ? esc(ga.join(" + ")) : "nothing yet"}</span>
+     <span><b>${esc(B)}</b> gives: ${gb.length ? esc(gb.join(" + ")) : "nothing yet"}</span>`;
+}
+function qReset() { qd = {}; renderQuick(); }
+function doQuickTrade(ev) {
+  ev.preventDefault();
+  const a = $("qa-col").value, b = $("qb-col").value;
+  if (a === b) return say("Pick two different colonies.");
+  const ga = qSide(1), gb = qSide(-1);
+  if (!ga.length && !gb.length) return say("Nothing moved yet. Tap the arrows to move goods or coins.");
+  if (!ga.length || !gb.length) return say(`Both colonies need to give something. ${!ga.length ? COL[a].name : COL[b].name} hasn't given anything yet. (For a gift or a fix, use the storehouse + and − buttons.)`);
+  for (const k of QKEYS()) { const d = qd[k] || 0; if (d > 0 && qHave(a, k) < d) return say(`${COL[a].name} only has ${qHave(a, k)} ${qName(k)}.`); if (d < 0 && qHave(b, k) < -d) return say(`${COL[b].name} only has ${qHave(b, k)} ${qName(k)}.`); }
+  const A = S.colonies[a], Bc = S.colonies[b];
+  commit(() => {
+    QKEYS().forEach(k => { const d = qd[k] || 0; if (!d) return; if (k === "coins") { A.coins -= d; Bc.coins += d; } else { A.inv[k] -= d; Bc.inv[k] += d; } });
+    A.trades++; Bc.trades++; A.tradedThisRound = true; Bc.tradedThisRound = true;
+    log("Trade", `${COL[a].name} traded ${ga.join(" + ")} to ${COL[b].name} for ${gb.join(" + ")}.`);
+  });
+  qd = {}; renderQuick();
+  say(`Trade recorded: ${COL[a].name} gave ${ga.join(" + ")}, ${COL[b].name} gave ${gb.join(" + ")}. Both earn +1 at the end of the round.`, true);
 }
 function doTrade(ev) {
   ev.preventDefault();
@@ -1252,13 +1321,23 @@ document.addEventListener("click", ev => {
 document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => {
   act = b.dataset.act;
   document.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-pressed", x === b));
-  ["sell", "buy", "trade", "build", "shop", "points"].forEach(k => $("f-" + k).hidden = k !== act);
+  ["sell", "buy", "qtrade", "trade", "build", "shop", "points"].forEach(k => $("f-" + k).hidden = k !== act);
   $("act-msg").hidden = true;
 }));
 document.querySelectorAll("#view-desk select, #view-desk input").forEach(el => el.addEventListener("input", previews));
 $("f-sell").addEventListener("submit", doSell);
 $("f-buy").addEventListener("submit", doBuy);
 $("f-trade").addEventListener("submit", doTrade);
+$("f-qtrade").addEventListener("submit", doQuickTrade);
+$("q-grid").addEventListener("click", ev => {
+  const bt = ev.target.closest("[data-qk]"); if (!bt || bt.disabled) return;
+  const k = bt.dataset.qk, step = +bt.dataset.qd, a = $("qa-col").value, b = $("qb-col").value, n = (qd[k] || 0) + step;
+  if (n > qHave(a, k) || -n > qHave(b, k)) return;
+  qd[k] = n; if (!n) delete qd[k]; renderQuick();
+});
+["qa-col", "qb-col"].forEach(id => $(id).addEventListener("change", qReset));
+$("q-clear").addEventListener("click", qReset);
+$("q-swap").addEventListener("click", () => { const a = $("qa-col").value; $("qa-col").value = $("qb-col").value; $("qb-col").value = a; Object.keys(qd).forEach(k => qd[k] = -qd[k]); renderQuick(); });
 $("f-points").addEventListener("submit", doPoints);
 $("btn-unbuild").addEventListener("click", doUnbuild);
 ["bd-col", "bd-what", "bd-pay"].forEach(id => $(id).addEventListener("change", disarmUnbuild));
