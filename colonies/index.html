@@ -1642,6 +1642,21 @@ async function redeem(raw) {
   return null;
 }
 function timeNow() { try { return new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; } }
+// Cloud paths. The SimCivic database lets license holders write under licenseKeys/{KEY}/kv (the same place
+// SimCivic Nations saves). If that is refused, fall back to the signed-in user's own kv folder.
+const gameRefs = (k) => [keyRef(k).child("kv/colonies_game"), fdb.ref("users/" + user.uid + "/kv/colonies_game_" + san(k))];
+const slotRefs = (k) => [keyRef(k).child("kv/colonies_saves"), fdb.ref("users/" + user.uid + "/kv/colonies_saves_" + san(k))];
+async function cloudWrite(refs, data) {
+  let err = null;
+  for (let i = 0; i < refs.length; i++) { try { await refs[i].set(data); return i === 0 ? "key" : "user"; } catch (e) { err = e; console.warn("Save path refused", refs[i].toString(), e && e.message); } }
+  throw err || new Error("save failed");
+}
+async function cloudReadGame(k) {
+  const refs = gameRefs(k).concat([keyRef(k).child("colonies")]);
+  let best = null;
+  for (const r of refs) { try { const v = (await r.once("value")).val(); if (v && v.json && (!best || (v.at || 0) > (best.at || 0))) best = v; } catch (e) {} }
+  return best;
+}
 async function saveNow() {
   const btn = $("btn-save"); btn.disabled = true; btn.textContent = "Saving…";
   S._savedAt = Date.now();
@@ -1650,8 +1665,8 @@ async function saveNow() {
   publish(true);
   if (fdb && user && license) {
     clearTimeout(cloudTimer);
-    try { await keyRef(license).child("colonies").set({ json: JSON.stringify(S), at: S._savedAt, by: user.email || "" }); where = license + " (your account)"; }
-    catch (e) { console.warn(e); }
+    try { const w = await cloudWrite(gameRefs(license), { json: JSON.stringify(S), at: S._savedAt, by: user.email || "" }); where = w === "key" ? license + " (your account)" : "your account (" + (user.email || "") + ")"; }
+    catch (e) { console.warn(e); setSync("local", "Saved on this laptop only. The online save was refused: " + ((e && e.message) || "permission denied")); btn.disabled = false; btn.textContent = "Save"; return; }
   }
   btn.disabled = false; btn.textContent = "Saved ✓";
   setSync(where ? "ok" : "local", where ? "Saved to " + where + " at " + timeNow() : "Couldn't save on this device");
@@ -1663,11 +1678,20 @@ const slotCloud = () => !!(fdb && user && license);
 function fmtWhen(t) { try { return new Date(t).toLocaleString([], { weekday: "short", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; } }
 function defaultName() { return ERAS[S.round - 1].year + " · " + fmtWhen(Date.now()); }
 async function listSlots() {
-  if (slotCloud()) { try { const v = (await keyRef(license).child("colonySaves").once("value")).val() || {}; return Object.entries(v).map(([id, x]) => Object.assign({ id }, x)); } catch (e) { console.warn(e); } }
+  if (slotCloud()) {
+    const all = {};
+    for (const r of slotRefs(license).concat([keyRef(license).child("colonySaves")])) { try { Object.assign(all, (await r.once("value")).val() || {}); } catch (e) {} }
+    const loc = lsGet(SLOTS_LS) || {}; Object.keys(loc).forEach(id => { if (!all[id]) all[id] = loc[id]; });
+    return Object.entries(all).map(([id, x]) => Object.assign({ id }, x));
+  }
   const v = lsGet(SLOTS_LS) || {}; return Object.entries(v).map(([id, x]) => Object.assign({ id }, x));
 }
 async function writeSlot(id, data) {
-  if (slotCloud()) { await keyRef(license).child("colonySaves/" + id).set(data); return; }
+  if (slotCloud()) {
+    if (data === null) { for (const r of slotRefs(license).concat([keyRef(license).child("colonySaves")])) { try { await r.child(id).remove(); } catch (e) {} } const v = lsGet(SLOTS_LS) || {}; delete v[id]; lsSet(SLOTS_LS, v); return; }
+    try { await cloudWrite(slotRefs(license).map(r => r.child(id)), data); return; }
+    catch (e) { const v = lsGet(SLOTS_LS) || {}; v[id] = data; lsSet(SLOTS_LS, v); throw new Error("Saved on this laptop only. The online save was refused (" + ((e && e.message) || "permission denied") + ")."); }
+  }
   const v = lsGet(SLOTS_LS) || {}; if (data === null) delete v[id]; else v[id] = data; lsSet(SLOTS_LS, v);
 }
 function saveMsg(t, ok) { const m = $("save-msg"); m.hidden = !t; m.className = "msg " + (ok ? "ok" : "err"); m.textContent = t || ""; }
@@ -1692,7 +1716,7 @@ $("save-form").addEventListener("submit", async ev => {
     await writeSlot(id, { name, at: Date.now(), round: S.round, year: ERAS[S.round - 1].year, by: (user && user.email) || "", json: JSON.stringify(S) });
     await saveNow();
     saveMsg(`Saved "${name}".`, true); $("save-name").value = defaultName(); await renderSlots();
-  } catch (e) { saveMsg("Couldn't save: " + e.message); }
+  } catch (e) { saveMsg(/^Saved on this laptop/.test(e.message) ? e.message : "Couldn't save: " + e.message); await renderSlots(); }
 });
 $("slots").addEventListener("click", async ev => {
   const L = ev.target.closest("[data-sload]"), D = ev.target.closest("[data-sdel]"), Y = ev.target.closest("[data-syes]"), N = ev.target.closest("[data-sno]");
@@ -1721,8 +1745,8 @@ function cloudSave() {
   if (!fdb || !user || !license || role !== "host") return;
   clearTimeout(cloudTimer);
   cloudTimer = setTimeout(() => {
-    keyRef(license).child("colonies").set({ json: JSON.stringify(S), at: S._savedAt || Date.now(), by: user.email || "" })
-      .then(() => setSync("ok", "Saved to " + license + " at " + timeNow()))
+    cloudWrite(gameRefs(license), { json: JSON.stringify(S), at: S._savedAt || Date.now(), by: user.email || "" })
+      .then(w => setSync("ok", "Saved to " + (w === "key" ? license : "your account") + " at " + timeNow()))
       .catch(e => { console.warn("Cloud save failed", e); setSync("local", "Saved on this laptop only (couldn't reach the " + license + " save)"); });
   }, 700);
 }
@@ -1730,7 +1754,7 @@ async function activate(key) {
   license = key; lsSet(LIC_KEY, key); lsSet(ROLE_KEY, { role: "host" }); role = "host";
   gateStep("gate-load");
   try {
-    const v = (await keyRef(key).child("colonies").once("value")).val();
+    const v = await cloudReadGame(key);
     const d = v && v.json ? JSON.parse(v.json) : null;
     if (valid(d)) {
       if (S.license !== key || (v.at || 0) >= (S._savedAt || 0)) { S = norm(d); undo.length = 0; }
