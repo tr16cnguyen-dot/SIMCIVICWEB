@@ -933,7 +933,7 @@ function renderDesk() {
   $("btn-undo").disabled = !undo.length;
   fillSelect("jump-round", ERAS.map((e, i) => ({ v: String(i + 1), t: `Round ${i + 1}: ${e.year}, ${e.title}${i + 1 === S.round ? " (now)" : ""}` })));
   if (!$("jump-confirm") || $("jump-confirm").hidden) $("jump-round").value = String(S.round);
-  $("btn-reveal").textContent = S.revealed ? "Hide the name (show Mystery Root)" : "Reveal: Mystery Root is Ginseng";
+  $("btn-reveal").textContent = S.revealed ? "Hide the name (show Mystery Root)" : "Reveal Mystery Root";
   const cols = COLONIES.map(c => ({ v: c.id, t: c.name }));
   ["sell-col", "buy-col", "ta-col", "tb-col", "pt-col", "bd-col", "sh-col"].forEach(id => fillSelect(id, cols));
   fillSelect("sh-item", SHOP.map(x => ({ v: x.id, t: `${x.name} (${x.price} coin${x.price > 1 ? "s" : ""})` })));
