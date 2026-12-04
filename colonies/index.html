@@ -189,6 +189,16 @@ select, input[type="number"], input[type="text"], input[type="email"], input[typ
 .qrow button:disabled { opacity: .35; cursor: not-allowed; }
 .qrow.on { background: var(--accent-soft); }
 .qsum { display: grid; gap: 4px; font-size: .95rem; }
+.salebox { border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); padding: 8px 10px; }
+.salebox summary { font-family: var(--display); font-size: 1.02rem; cursor: pointer; }
+.salebox summary b { color: var(--up); font-family: var(--body); font-size: .85rem; margin-left: 6px; }
+.salerow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px dotted var(--line); }
+.salerow:last-of-type { border-bottom: 0; }
+.salerow .sn { font-family: var(--display); font-size: .98rem; min-width: 0; }
+.salerow .sn small { display: block; font-family: var(--body); font-style: italic; font-size: .78rem; color: var(--ink-3); }
+.salerow.on .sn small { color: var(--up); font-style: normal; font-weight: 700; }
+.salebtns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.saletag { font-family: var(--body); font-style: normal; font-size: .72rem; font-weight: 700; color: var(--accent-ink); background: var(--up); border-radius: 2px; padding: 0 5px; margin-left: 6px; vertical-align: middle; }
 .preview { font-size: .92rem; color: var(--ink-2); min-height: 1.4em; font-style: italic; }
 .preview b, .preview span { font-style: normal; }
 .preview b { color: var(--ink); }
@@ -421,10 +431,10 @@ body.student header .tabs, body.student #fs, body.student #sync, body.student #b
             <button class="btn swap" type="button" id="q-swap" aria-label="Swap colonies">⇄</button>
             <div class="field"><label for="qb-col">Colony B</label><select id="qb-col"></select></div>
           </div>
-          <p class="preview" style="margin:0">Tap → to move one from A to B, ← to move one from B to A. Mix any goods and coins on either side, then record it once.</p>
+          <p class="preview" style="margin:0">Tap → to move one from A to B, ← to move one from B to A. Mix any goods and coins on either side, then record it once. If only one colony gives, use Record as gift: the giver quietly earns +1 point.</p>
           <div class="qgrid" id="q-grid"></div>
           <div class="qsum preview" id="q-sum"></div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" type="submit">Record trade</button><button class="btn" type="button" id="q-clear">Clear</button></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" type="submit">Record trade</button><button class="btn" type="button" id="q-gift">Record as gift</button><button class="btn" type="button" id="q-clear">Clear</button></div>
         </form>
         <form class="form" id="f-trade" hidden>
           <div class="side">
@@ -483,6 +493,11 @@ body.student header .tabs, body.student #fs, body.student #sync, body.student #b
             <div class="field"><label for="bd-pay">Pay with</label><select id="bd-pay"><option value="cost">Goods (recipe)</option><option value="shop">Coins + Lumber (Artisan Shop)</option></select></div>
           </div>
           <div class="preview" id="bd-prev"></div>
+          <details class="salebox" id="sale-box"><summary>Kit sale prices<b id="sale-count"></b></summary>
+            <p class="preview" style="margin:6px 0 4px">Lower the Artisan Shop coin price of any kit. Every kit still needs its Lumber. The sale shows on the board and student devices until you set it back to full price.</p>
+            <div id="sale-list"></div>
+            <div class="salebtns"><button class="btn" type="button" id="sale-all">Every kit −1 coin</button><button class="btn" type="button" id="sale-reset">End sale: all kits full price</button></div>
+          </details>
           <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" type="submit">Record build</button><button class="btn" type="button" id="btn-unbuild">Remove and refund</button></div>
         </form>
         <form class="form" id="f-shop" hidden>
@@ -695,6 +710,9 @@ const BUILDS = [
 ];
 const BLD = Object.fromEntries(BUILDS.map(b => [b.id, b]));
 const costTxt = (cost) => Object.entries(cost).map(([k, q]) => `${q} ${k === "coins" ? "coins" : gname(k)}`).join(", ");
+const saleOff = (bid) => Math.max(0, Math.min(BLD[bid].shop.coins, ((S && S.sale) || {})[bid] || 0));
+const shopCost = (b) => Object.assign({}, b.shop, { coins: b.shop.coins - saleOff(b.id) });
+const payCost = (b, pay) => pay === "shop" ? shopCost(b) : b.cost;
 const canPay = (s, cost) => Object.entries(cost).every(([k, q]) => (k === "coins" ? s.coins : s.inv[k]) >= q);
 function builtCount(cid, bid) { return S.colonies[cid].built.filter(x => x === bid).length; }
 function kitsLeft(bid) { let used = 0; COLONIES.forEach(c => { used += builtCount(c.id, bid); }); return BLD[bid].kits - used; }
@@ -860,6 +878,7 @@ function renderEra() {
     ALL.forEach(g => { const d = delta(g.id); if (d.cls !== "flat" && d.txt && d.txt !== "new") chips.push(`<span class="chip ${d.cls}">${esc(gname(g.id))} ${d.txt}</span>`); else if (d.txt === "new" && price(g.id)) chips.push(`<span class="chip up">${esc(gname(g.id))} now sold</span>`); });
   }
   (S.notes[S.round - 1] || []).forEach(n => chips.push(`<span class="chip down">${esc(n)}</span>`));
+  BUILDS.forEach(b => { if (saleOff(b.id)) chips.push(`<span class="chip up">Kit sale: ${esc(b.name)} ${costTxt(shopCost(b))} (was ${b.shop.coins} coins)</span>`); });
   $("era").innerHTML = `
     <div class="era-year">${e.year}</div>
     <div class="era-meta">
@@ -963,7 +982,8 @@ function renderDesk() {
   if (!$("qb-col").dataset.init) { $("qb-col").value = "md"; $("qa-col").value = "va"; $("qb-col").dataset.init = 1; }
   renderQuick();
   fillSelect("sh-item", SHOP.map(x => ({ v: x.id, t: `${x.name} (${x.price} coin${x.price > 1 ? "s" : ""})` })));
-  fillSelect("bd-what", BUILDS.map(b => ({ v: b.id, t: `${b.name} (+${b.pts} points, ${kitsLeft(b.id)} kits left)` })));
+  fillSelect("bd-what", BUILDS.map(b => ({ v: b.id, t: `${b.name} (+${b.pts} points, ${kitsLeft(b.id)} kits left)${saleOff(b.id) ? " · SALE " + shopCost(b).coins + " coins" : ""}` })));
+  renderSale();
   if (!$("tb-col").dataset.init) { $("tb-col").value = "va"; $("tb-col").dataset.init = 1; }
   fillSelect("sell-good", GOODS.filter(g => g.ship && price(g.id)).map(g => ({ v: g.id, t: `${gname(g.id)} (${price(g.id)} each)` })));
   fillSelect("buy-good", CROWN.map(g => ({ v: g.id, t: `${g.name} (${price(g.id)} each)` })));
@@ -995,11 +1015,11 @@ function previews() {
   if (bc && bg) $("buy-prev").innerHTML = `${esc(COL[bc].name)} has <b>${S.colonies[bc].coins} coins</b>. Purchase costs <b>${bq * price(bg)} coins</b>.`;
   const bdc = $("bd-col").value, bdw = $("bd-what").value;
   if (bdc && bdw) {
-    const bl = BLD[bdw], s = S.colonies[bdc], pay = $("bd-pay").value, cost = bl[pay];
+    const bl = BLD[bdw], s = S.colonies[bdc], pay = $("bd-pay").value, cost = payCost(bl, pay);
     const parts = Object.entries(cost).map(([k, q]) => { const have = k === "coins" ? s.coins : s.inv[k]; return `<span class="${have >= q ? "up" : "down"}">${q} ${k === "coins" ? "coins" : esc(gname(k))} (has ${have})</span>`; });
     const left = kitsLeft(bdw), mine = builtCount(bdc, bdw);
     const rp = mine ? lastPaid(bdc, bdw) : null, rmTxt = mine ? `<br>Remove and refund gives back <b>${esc(costTxt(rp.paid))}</b> and takes away ${bl.pts} points.` : "";
-    $("bd-prev").innerHTML = (left <= 0 ? `No ${esc(bl.name)} kits are left.${mine ? " " + esc(COL[bdc].name) + " has built " + mine + "." : ""}` : `${esc(COL[bdc].name)} has built ${mine}. ${left} kit${left === 1 ? "" : "s"} left for the class. ${pay === "shop" ? "Artisan Shop price" : "Goods recipe"}: ${parts.join(", ")}. Earns <b>+${bl.pts} points</b>. ${pay === "shop" ? "Or pay with goods: " + esc(costTxt(bl.cost)) + "." : "Or buy at the Artisan Shop: " + esc(costTxt(bl.shop)) + "."}<br>Craft kit to hand over: <b>${esc(KITS[bdw])}</b>.`) + rmTxt;
+    $("bd-prev").innerHTML = (left <= 0 ? `No ${esc(bl.name)} kits are left.${mine ? " " + esc(COL[bdc].name) + " has built " + mine + "." : ""}` : `${esc(COL[bdc].name)} has built ${mine}. ${left} kit${left === 1 ? "" : "s"} left for the class. ${pay === "shop" ? "Artisan Shop price" : "Goods recipe"}: ${parts.join(", ")}. Earns <b>+${bl.pts} points</b>. ${pay === "shop" ? "Or pay with goods: " + esc(costTxt(bl.cost)) + "." : "Or buy at the Artisan Shop: " + esc(costTxt(shopCost(bl))) + "."}${saleOff(bdw) ? ` <b class="up">On sale: ${shopCost(bl).coins} coins instead of ${bl.shop.coins}.</b>` : ""}<br>Craft kit to hand over: <b>${esc(KITS[bdw])}</b>.`) + rmTxt;
   }
   const shc = $("sh-col").value, shi = $("sh-item").value, shq = Math.max(0, Math.floor(+$("sh-qty").value || 0));
   if (shc && shi) {
@@ -1065,7 +1085,7 @@ function doQuickTrade(ev) {
   if (a === b) return say("Pick two different colonies.");
   const ga = qSide(1), gb = qSide(-1);
   if (!ga.length && !gb.length) return say("Nothing moved yet. Tap the arrows to move goods or coins.");
-  if (!ga.length || !gb.length) return say(`Both colonies need to give something. ${!ga.length ? COL[a].name : COL[b].name} hasn't given anything yet. (For a gift or a fix, use the storehouse + and − buttons.)`);
+  if (!ga.length || !gb.length) return say(`Both colonies need to give something for a trade. ${!ga.length ? COL[a].name : COL[b].name} hasn't given anything yet. If it's a gift, click Record as gift.`);
   for (const k of QKEYS()) { const d = qd[k] || 0; if (d > 0 && qHave(a, k) < d) return say(`${COL[a].name} only has ${qHave(a, k)} ${qName(k)}.`); if (d < 0 && qHave(b, k) < -d) return say(`${COL[b].name} only has ${qHave(b, k)} ${qName(k)}.`); }
   const A = S.colonies[a], Bc = S.colonies[b];
   commit(() => {
@@ -1075,6 +1095,23 @@ function doQuickTrade(ev) {
   });
   qd = {}; renderQuick();
   say(`Trade recorded: ${COL[a].name} gave ${ga.join(" + ")}, ${COL[b].name} gave ${gb.join(" + ")}. Both earn +1 at the end of the round.`, true);
+}
+function doGift() {
+  const a = $("qa-col").value, b = $("qb-col").value;
+  if (a === b) return say("Pick two different colonies.");
+  const ga = qSide(1), gb = qSide(-1);
+  if (!ga.length && !gb.length) return say("Nothing moved yet. Tap the arrows to move the gift.");
+  if (ga.length && gb.length) return say("Both colonies are giving something, so this is a trade. Click Record trade instead.");
+  const giver = ga.length ? a : b, taker = ga.length ? b : a, what = ga.length ? ga : gb;
+  for (const k of QKEYS()) { const d = qd[k] || 0; if (d > 0 && qHave(a, k) < d) return say(`${COL[a].name} only has ${qHave(a, k)} ${qName(k)}.`); if (d < 0 && qHave(b, k) < -d) return say(`${COL[b].name} only has ${qHave(b, k)} ${qName(k)}.`); }
+  const A = S.colonies[a], Bc = S.colonies[b];
+  commit(() => {
+    QKEYS().forEach(k => { const d = qd[k] || 0; if (!d) return; if (k === "coins") { A.coins -= d; Bc.coins += d; } else { A.inv[k] -= d; Bc.inv[k] += d; } });
+    const G = S.colonies[giver]; G.points += 1; G.gifts = (G.gifts || 0) + 1;
+    log("Gift", `${COL[giver].name} gave ${what.join(" + ")} to ${COL[taker].name}.`);
+  });
+  qd = {}; renderQuick();
+  say(`Gift recorded: ${COL[giver].name} gave ${what.join(" + ")} to ${COL[taker].name}. ${COL[giver].name} quietly got +1 point (students only see the gift).`, true);
 }
 function doTrade(ev) {
   ev.preventDefault();
@@ -1099,9 +1136,33 @@ function doTrade(ev) {
   });
   say("Trade recorded. Both colonies earn +1 at the end of the round.", true);
 }
+function renderSale() {
+  if (!$("sale-list")) return;
+  const n = BUILDS.filter(b => saleOff(b.id)).length;
+  $("sale-count").textContent = n ? `${n} on sale` : "";
+  $("sale-list").innerHTML = BUILDS.map(b => { const off = saleOff(b.id), now = shopCost(b);
+    return `<div class="salerow${off ? " on" : ""}"><span class="sn">${esc(b.name)}<small>${off ? `SALE: ${esc(costTxt(now))} (full price ${b.shop.coins} coins)` : `Full price: ${esc(costTxt(b.shop))}`}</small></span>
+      <span class="step"><button type="button" data-sale="${b.id}" data-sd="1" aria-label="Lower ${esc(b.name)} price by 1 coin"${now.coins <= 0 ? " disabled" : ""}>−</button><b>${now.coins}</b><button type="button" data-sale="${b.id}" data-sd="-1" aria-label="Raise ${esc(b.name)} price by 1 coin"${off ? "" : " disabled"}>+</button></span>
+      <button class="btn" type="button" data-salefull="${b.id}"${off ? "" : " disabled"}>Full price</button></div>`; }).join("");
+  $("sale-reset").disabled = !n;
+}
+function setSale(changes, msg) {
+  commit(() => {
+    S.sale = Object.assign({}, S.sale || {});
+    Object.entries(changes).forEach(([bid, off]) => { off = Math.max(0, Math.min(BLD[bid].shop.coins, off)); if (off) S.sale[bid] = off; else delete S.sale[bid]; });
+    log("Kit sale", msg());
+  });
+}
+$("sale-list").addEventListener("click", ev => {
+  const st = ev.target.closest("[data-sale]"), fp = ev.target.closest("[data-salefull]");
+  if (st && !st.disabled) { const bid = st.dataset.sale, off = saleOff(bid) + +st.dataset.sd; setSale({ [bid]: off }, () => saleOff(bid) ? `${BLD[bid].name} kits on sale: ${costTxt(shopCost(BLD[bid]))} (full price ${BLD[bid].shop.coins} coins).` : `${BLD[bid].name} kits back to full price.`); }
+  if (fp && !fp.disabled) { const bid = fp.dataset.salefull; setSale({ [bid]: 0 }, () => `${BLD[bid].name} kits back to full price (${costTxt(BLD[bid].shop)}).`); }
+});
+$("sale-all").addEventListener("click", () => { const ch = {}; BUILDS.forEach(b => ch[b.id] = saleOff(b.id) + 1); setSale(ch, () => "Kit sale: every kit is 1 coin cheaper at the Artisan Shop."); });
+$("sale-reset").addEventListener("click", () => { const ch = {}; BUILDS.forEach(b => ch[b.id] = 0); setSale(ch, () => "Kit sale ended: every kit is back to full price."); });
 function doBuild(ev) {
   ev.preventDefault();
-  const c = $("bd-col").value, w = $("bd-what").value, bl = BLD[w], s = S.colonies[c], pay = $("bd-pay").value, cost = bl[pay];
+  const c = $("bd-col").value, w = $("bd-what").value, bl = BLD[w], s = S.colonies[c], pay = $("bd-pay").value, cost = payCost(bl, pay);
   if (kitsLeft(w) <= 0) return say(`No ${bl.name} kits are left.`);
   const short = Object.entries(cost).filter(([k, q]) => (k === "coins" ? s.coins : s.inv[k]) < q).map(([k, q]) => `${q} ${k === "coins" ? "coins" : gname(k)}`);
   if (short.length) return say(`${COL[c].name} still needs: ${short.join(", ")}.`);
@@ -1337,6 +1398,7 @@ $("q-grid").addEventListener("click", ev => {
 });
 ["qa-col", "qb-col"].forEach(id => $(id).addEventListener("change", qReset));
 $("q-clear").addEventListener("click", qReset);
+$("q-gift").addEventListener("click", doGift);
 $("q-swap").addEventListener("click", () => { const a = $("qa-col").value; $("qa-col").value = $("qb-col").value; $("qb-col").value = a; Object.keys(qd).forEach(k => qd[k] = -qd[k]); renderQuick(); });
 $("f-points").addEventListener("submit", doPoints);
 $("btn-unbuild").addEventListener("click", doUnbuild);
@@ -1578,9 +1640,10 @@ function renderStudent() {
     const mineN = builtCount(myCol, b.id), left = kitsLeft(b.id);
     if (left <= 0) return `<div class="si"><span class="sn">${esc(b.name)}${mineN ? " (built ×" + mineN + ")" : ""}</span><span class="sv">No kits left</span></div>`;
     const miss = Object.entries(b.cost).filter(([k, q]) => (k === "coins" ? s.coins : s.inv[k]) < q).map(([k, q]) => `${q - (k === "coins" ? s.coins : s.inv[k])} more ${k === "coins" ? "coins" : gname(k)}`);
-    if (miss.length && canPay(s, b.shop)) miss.length = 0;
-    const cost = costTxt(b.cost) + " · or " + costTxt(b.shop) + " at the Artisan Shop";
-    return `<div class="si"><span class="sn">${esc(b.name)}${mineN ? " (built ×" + mineN + ")" : ""}<small style="display:block;font-family:var(--body);font-style:italic;font-size:.8rem;color:var(--ink-3)">${esc(cost)} · ${left} kit${left === 1 ? "" : "s"} left</small><small style="display:block;font-family:var(--body);font-size:.78rem;color:var(--ink-3)">Kit: ${esc(KITS[b.id])}</small></span><span class="sv ${miss.length ? "" : "up"}">${miss.length ? "Need " + esc(miss.join(", ")) : "Can build now!"}<small>+${b.pts} points</small></span></div>`;
+    if (miss.length && canPay(s, shopCost(b))) miss.length = 0;
+    const off = saleOff(b.id);
+    const cost = costTxt(b.cost) + " · or " + costTxt(shopCost(b)) + " at the Artisan Shop" + (off ? " (SALE, was " + b.shop.coins + " coins)" : "");
+    return `<div class="si"><span class="sn">${esc(b.name)}${off ? '<span class="saletag">SALE</span>' : ""}${mineN ? " (built ×" + mineN + ")" : ""}<small style="display:block;font-family:var(--body);font-style:italic;font-size:.8rem;color:var(--ink-3)">${esc(cost)} · ${left} kit${left === 1 ? "" : "s"} left</small><small style="display:block;font-family:var(--body);font-size:.78rem;color:var(--ink-3)">Kit: ${esc(KITS[b.id])}</small></span><span class="sv ${miss.length ? "" : "up"}">${miss.length ? "Need " + esc(miss.join(", ")) : "Can build now!"}<small>+${b.pts} points</small></span></div>`;
   };
   $("stu").innerHTML = `
     <div class="stu-top"><h2>${regionTag(c)}${esc(c.name)}</h2><button class="btn" id="stu-leave" type="button">Leave</button></div>
