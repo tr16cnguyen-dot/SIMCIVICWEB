@@ -2974,6 +2974,7 @@ window.fbGoLive = async function() {
       sessionId: window._fb.sessionId
     });
     await window.fbPushState();
+    window.fbStartFacilitatorHost && window.fbStartFacilitatorHost(code);
     // Clear any stale war/event data from previous sessions under this code
     await _fbDB.ref(`games/${code}/events/warDecisions`).remove();
     await _fbDB.ref(`games/${code}/events/warPrompt`).remove();
@@ -3337,6 +3338,189 @@ window.fbPushState = async function() {
   } catch(e) { console.warn('Firebase push error:', e); }
 };
 
+// ════════════════════════════════════════════════════════
+// FACILITATOR LAPTOP — a second device that can edit numbers and apply the round
+// Host is the authority: it checks the PIN, counts wrong tries (3 = locked) and applies edits.
+// ════════════════════════════════════════════════════════
+window._fac = { pin:'1001', tries:0, locked:false, authorized:new Set(), clientId:null, sel:null, armed:false };
+
+function facRefreshHostUI() {
+  const f = window._fac;
+  const pinEl = document.getElementById('facPinDisplay');
+  const stEl  = document.getElementById('facStatus');
+  if (pinEl) pinEl.textContent = f.pin;
+  if (stEl) {
+    stEl.textContent = f.locked ? 'LOCKED' : (f.authorized.size ? 'LAPTOP CONNECTED' : 'WAITING');
+    stEl.style.color = f.locked ? '#ff9d93' : (f.authorized.size ? '#7be8a5' : '#a3afc2');
+  }
+}
+
+window.facResetPin = function() {
+  const f = window._fac;
+  f.pin = String(1000 + Math.floor(Math.random() * 9000));
+  f.tries = 0; f.locked = false; f.authorized.clear();
+  facRefreshHostUI();
+  showToastMsg && showToastMsg('🔑 New facilitator PIN: ' + f.pin);
+};
+
+window.fbStartFacilitatorHost = function(code) {
+  const f = window._fac;
+  f.pin = '1001'; f.tries = 0; f.locked = false; f.authorized.clear();
+  facRefreshHostUI();
+  const base = _fbDB.ref(`games/${code}/facilitator`);
+  window._facBase = base;
+  base.remove().catch(() => {});
+  base.child('attempts').on('child_added', snap => {
+    const v = snap.val() || {};
+    snap.ref.remove().catch(() => {});          // never leave the PIN sitting in the database
+    if (!v.clientId) return;
+    let reply;
+    if (f.locked) reply = { ok:false, locked:true, left:0 };
+    else if (String(v.pin) === f.pin) { f.authorized.add(v.clientId); f.tries = 0; reply = { ok:true }; }
+    else { f.tries++; if (f.tries >= 3) f.locked = true; reply = { ok:false, locked:f.locked, left:Math.max(0, 3 - f.tries) }; }
+    reply.ts = Date.now();
+    base.child('replies/' + v.clientId).set(reply);
+    facRefreshHostUI();
+  });
+  base.child('edits').on('child_added', snap => {
+    const v = snap.val() || {};
+    snap.ref.remove().catch(() => {});
+    if (!f.authorized.has(v.clientId)) return;   // ignore anyone who has not signed in with the PIN
+    if (v.type === 'set') {
+      const res = RESOURCES.find(r => r.id === v.resId);
+      const n = Number(v.value);
+      if (res && data[v.cityId] && isFinite(n) && n >= 0 && n <= 9999) {
+        data[v.cityId][v.resId] = data[v.cityId][v.resId] || {};
+        data[v.cityId][v.resId].value = round2(n);
+        save(); renderScoreboard();
+      }
+    } else if (v.type === 'applyRound') {
+      applyRound();
+    }
+  });
+};
+
+window.fbStopFacilitatorHost = function() {
+  if (window._facBase) { window._facBase.child('attempts').off(); window._facBase.child('edits').off(); window._facBase = null; }
+  window._fac.authorized.clear();
+};
+
+// ── Laptop side ──
+window.fbFacilitatorStart = function() {
+  document.getElementById('fbJoinStep1').style.display = 'none';
+  document.getElementById('fbJoinStep2').style.display = 'none';
+  document.getElementById('fbJoinStep3').style.display = 'block';
+  document.getElementById('fbJoinOverlay').style.display = 'flex';
+  const i = document.getElementById('facPinInput'); if (i) { i.value = ''; i.focus(); }
+};
+
+window.fbFacilitatorConnect = async function() {
+  const code = window._fb._pendingCode;
+  const msg = document.getElementById('facPinMsg');
+  const btn = document.getElementById('facPinBtn');
+  const pin = document.getElementById('facPinInput').value.trim();
+  if (!/^\d{4}$/.test(pin)) { msg.textContent = 'Enter the 4-digit PIN.'; return; }
+  const clientId = _fbMakeCode() + _fbMakeCode();
+  msg.textContent = 'Checking…';
+  const replyRef = _fbDB.ref(`games/${code}/facilitator/replies/${clientId}`);
+  const reply = await new Promise(resolve => {
+    const t = setTimeout(() => { replyRef.off(); resolve(null); }, 8000);
+    replyRef.on('value', s => { if (s.val()) { clearTimeout(t); replyRef.off(); resolve(s.val()); } });
+    _fbDB.ref(`games/${code}/facilitator/attempts`).push({ clientId, pin, ts: Date.now() });
+  });
+  if (!reply) { msg.textContent = 'The host did not answer. Check that the game is live.'; return; }
+  if (reply.ok) {
+    window._fb.code = code; window._fb.mode = 'facilitator'; window._fac.clientId = clientId;
+    document.getElementById('fbJoinOverlay').style.display = 'none';
+    facOpenConsole(code);
+    return;
+  }
+  document.getElementById('facPinInput').value = '';
+  if (reply.locked) {
+    msg.textContent = 'Locked after 3 wrong tries. Ask the host to reset the PIN.';
+    btn.setAttribute('aria-disabled', 'true'); btn.style.opacity = '.5';
+  } else {
+    msg.textContent = 'Wrong PIN. ' + reply.left + (reply.left === 1 ? ' try' : ' tries') + ' left.';
+  }
+};
+
+function facSend(payload) {
+  const f = window._fac;
+  _fbDB.ref(`games/${window._fb.code}/facilitator/edits`).push(Object.assign({ clientId: f.clientId, ts: Date.now() }, payload));
+}
+
+window.facOpenConsole = function(code) {
+  const f = window._fac;
+  f.sel = f.sel || CITIES[0].id;
+  let el = document.getElementById('facConsole');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'facConsole';
+    el.style.cssText = 'position:fixed;inset:0;z-index:9500;overflow:auto;background:radial-gradient(ellipse at 50% -10%,#1b2a45 0,#0b111c 60%);color:#e8edf6;font-family:"Chakra Petch",system-ui,sans-serif;';
+    document.body.appendChild(el);
+  }
+  el.style.display = 'block';
+  _fbDB.ref(`games/${code}/state`).on('value', snap => {
+    const s = snap.val(); if (!s) return;
+    if (s.data) Object.assign(data, s.data);
+    if (s.currentRound != null) currentRound = s.currentRound;
+    const ae = document.activeElement;
+    if (ae && el.contains(ae) && ae.tagName === 'INPUT') {            // do not rebuild while typing: refresh values in place
+      el.querySelectorAll('input[data-res]').forEach(inp => {
+        if (inp !== ae) inp.value = data[window._fac.sel]?.[inp.dataset.res]?.value ?? 0;
+      });
+      const t = document.getElementById('facTitle');
+      const c = CITIES.find(x => x.id === window._fac.sel);
+      if (t && c) t.textContent = c.name.toUpperCase() + ' · SCORE ' + getCityScore(c.id);
+      return;
+    }
+    facRender();
+  });
+  facRender();
+};
+
+window.facRender = function() {
+  const f = window._fac, el = document.getElementById('facConsole'); if (!el) return;
+  const ranked = [...CITIES].map(c => ({ c, score: getCityScore(c.id) })).sort((a,b) => b.score - a.score);
+  const sel = CITIES.find(c => c.id === f.sel) || CITIES[0];
+  const tabs = ranked.map(({ c, score }, i) => {
+    const on = c.id === sel.id;
+    return `<button onclick="facPick('${c.id}')" aria-pressed="${on}" style="display:flex;align-items:center;gap:12px;min-height:56px;padding:0 16px;width:100%;color:#e8edf6;font-family:inherit;border:1px solid ${on ? c.color : '#2c3a52'};background:${on ? '#1a2335' : '#121a28'};${on ? 'box-shadow:inset 4px 0 0 ' + c.color + ';' : ''}cursor:pointer;">
+      <span aria-hidden="true" style="width:12px;height:12px;border-radius:50%;background:${c.color}"></span>
+      <span style="flex:1;text-align:left;font-weight:700;font-size:18px">${i + 1}. ${c.name}</span>
+      <span style="font-size:20px;font-weight:700">${score}</span></button>`;
+  }).join('');
+  const fields = RESOURCES.map(r => {
+    const v = data[sel.id]?.[r.id]?.value ?? 0;
+    return `<label style="display:flex;flex-direction:column;gap:4px;font-size:14px;letter-spacing:.08em;color:#a3afc2;text-transform:uppercase;">${r.name}
+      <input type="number" step="1" min="0" data-res="${r.id}" value="${v}" onchange="facEdit('${sel.id}','${r.id}',this.value)" onblur="facRender()" style="min-height:56px;box-sizing:border-box;width:100%;padding:0 14px;border:1px solid #3a4a66;background:#0b111c;color:#e8edf6;font-size:24px;font-family:inherit;font-weight:600;"></label>`;
+  }).join('');
+  el.innerHTML = `
+  <header style="display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:14px 28px;background:linear-gradient(#141d2e,#0f1726);border-bottom:2px solid #2c3a52;">
+    <div style="font-weight:700;font-size:22px;letter-spacing:.14em;">SIM<span style="color:#f2c14e">CIVIC</span> <span style="font-weight:500;color:#a3afc2;font-size:15px;letter-spacing:.2em">FACILITATOR</span></div>
+    <div style="font-size:15px;color:#7be8a5;"><span aria-hidden="true">● </span>Connected to code <strong style="color:#e8edf6;letter-spacing:.1em">${window._fb.code}</strong></div>
+    <div style="flex:1"></div>
+    <div style="font-size:15px;letter-spacing:.14em;color:#a3afc2;">ROUND <strong style="color:#e8edf6;font-size:24px">${currentRound}</strong></div>
+    <button id="facApplyBtn" onclick="facApply()" style="min-height:52px;padding:0 28px;border:0;background:#f2c14e;color:#1a1305;font-family:inherit;font-size:18px;font-weight:700;letter-spacing:.12em;cursor:pointer;">${f.armed ? 'TAP AGAIN TO APPLY' : 'APPLY ROUND'}</button>
+  </header>
+  <main style="display:flex;flex-wrap:wrap;gap:24px;padding:24px 28px;">
+    <nav aria-label="Nations" style="flex:1 1 240px;max-width:300px;display:flex;flex-direction:column;gap:10px;">${tabs}</nav>
+    <section aria-label="Edit ${sel.name}" style="flex:3 1 480px;min-width:0;background:linear-gradient(#141d2e,#0f1726);border:1px solid #2c3a52;border-top:3px solid #f2c14e;padding:22px 26px;">
+      <h1 id="facTitle" style="margin:0;font-size:28px;letter-spacing:.06em;">${sel.name.toUpperCase()} · SCORE ${getCityScore(sel.id)}</h1>
+      <p style="margin:2px 0 18px;color:#a3afc2;font-size:15px;">Changes show on the big scoreboard and every nation device right away.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;">${fields}</div>
+    </section>
+  </main>`;
+};
+
+window.facPick = function(id) { window._fac.sel = id; facRender(); };
+window.facEdit = function(cityId, resId, val) { facSend({ type:'set', cityId, resId, value:Number(val) }); };
+window.facApply = function() {
+  const f = window._fac;
+  if (!f.armed) { f.armed = true; facRender(); setTimeout(() => { f.armed = false; facRender(); }, 3000); return; }
+  f.armed = false; facSend({ type:'applyRound' }); facRender();
+};
+
 window.fbKickViewer = async function(viewerId) {
   if (!window._fb.code) return;
   await _fbDB.ref(`games/${window._fb.code}/kicked/${viewerId}`).set(true);
@@ -3345,6 +3529,7 @@ window.fbKickViewer = async function(viewerId) {
 
 window.fbStopLive = async function() {
   if (!window._fb.code) return;
+  window.fbStopFacilitatorHost && window.fbStopFacilitatorHost();
   await _fbDB.ref(`games/${window._fb.code}`).remove();
   window._fb.code = null;
   window._fb.mode = null;
@@ -3372,7 +3557,7 @@ window.fbUpdateViewerList = function(viewers) {
   if (cnt) cnt.textContent = keys.length;
 };
 
-window.fbJoinVerifyCode = async function() {
+window.fbJoinVerifyCode = async function(asFacilitator) {
   if (!_fbDB) { alert('No internet connection'); return; }
   const code = document.getElementById('fbJoinInput').value.toUpperCase().trim();
   if (code.length !== 6) { alert('Enter a valid 6-character code'); return; }
@@ -3380,6 +3565,7 @@ window.fbJoinVerifyCode = async function() {
   if (!snap.exists()) { alert('Game not found. Check the code and try again.'); return; }
   // Store code and show nation picker
   window._fb._pendingCode = code;
+  if (asFacilitator === true) { window.fbFacilitatorStart(); return; }
   document.getElementById('fbJoinStep1').style.display = 'none';
   document.getElementById('fbJoinStep2').style.display = 'block';
   document.getElementById('fbJoinOverlay').style.display = 'flex';
@@ -6103,6 +6289,41 @@ window.fbToggleViewers = function() {
 
 
 </script>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap" rel="stylesheet">
+<style id="hud-skin">
+/* ═══ SimCivic Nations — new HUD look (layered over the base styles) ═══ */
+:root{
+  --bg:#0b111c; --surface:#0f1726; --panel:#141d2e; --panel2:#1a2335;
+  --border:#2c3a52; --border-bright:rgba(242,193,78,.55); --border-inset:rgba(255,255,255,.04);
+  --cyan:#f2c14e; --cyan-dim:rgba(242,193,78,.12); --cyan-glow:rgba(242,193,78,.30);
+  --text:#e8edf6; --text-muted:#a3afc2; --text-dim:#c3ccdb;
+}
+body{background:radial-gradient(ellipse at 50% -10%,#1b2a45 0,#0b111c 60%) fixed,#0b111c}
+[style*="Orbitron"],.section-title,.rank-medal,.score-val,.timer-display,.r-num,.page-tab,.sb-header-row,.btn-sm,.btn-apply,.btn-undo,.section-badge,.round-badge{font-family:'Chakra Petch',system-ui,sans-serif !important}
+header{background:linear-gradient(#141d2e,#0f1726) !important;border-bottom:2px solid #2c3a52 !important}
+.ctrl-panel,.section-card{background:linear-gradient(#141d2e,#0f1726) !important;border:1px solid #2c3a52 !important;border-radius:0 !important}
+.section-card{border-top:3px solid #f2c14e !important}
+.section-title{letter-spacing:.08em;font-size:.95rem}
+.btn-apply{background:#f2c14e !important;color:#1a1305 !important;border:0 !important;border-radius:0 !important;font-weight:700 !important;letter-spacing:.12em;padding:10px 22px !important;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)}
+.btn-apply:hover{background:#ffd470 !important}
+.timer-display{font-size:2rem !important;font-weight:700}
+/* scoreboard rows: nation cards in rank order */
+.sb-header-row{background:transparent !important;border-bottom:2px solid #2c3a52 !important;color:#a3afc2 !important}
+.sb-row{background:linear-gradient(90deg,#1a2335,#121a28) !important;border:1px solid #2c3a52 !important;border-radius:0 !important;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,0 100%)}
+.sb-row.sb-rank-1{border-color:#f2c14e !important;box-shadow:inset 0 0 40px -20px #f2c14e}
+.sb-row:hover{background:linear-gradient(90deg,#202c44,#18223a) !important}
+.city-dot{width:18px !important;height:22px !important;border-radius:0 !important;box-shadow:none !important;clip-path:polygon(50% 0,100% 14%,100% 58%,50% 100%,0 58%,0 14%)}
+.city-name{font-family:'Chakra Petch',system-ui,sans-serif;font-size:1rem !important;font-weight:700 !important;letter-spacing:.03em}
+.city-theme{color:#a3afc2 !important}
+.score-val{font-size:1.7rem !important;font-weight:700 !important}
+.res-val{font-size:1rem !important}
+.res-val-btn{min-height:44px;min-width:44px}
+.rank-up{color:#7be8a5 !important}.rank-down{color:#ff9d93 !important}
+.delta-pos{color:#7be8a5 !important}.delta-neg{color:#ff9d93 !important}
+.table-legend{color:#a3afc2 !important}
+:focus-visible{outline:3px solid #f2c14e !important;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.sb-row{transition:none !important}*{animation-duration:.01ms !important}}
+</style>
 </head>
 <body>
 
@@ -6168,6 +6389,9 @@ window.fbToggleViewers = function() {
     <button onclick="fbJoinVerifyCode()" style="width:100%;padding:14px;border-radius:10px;border:2px solid rgba(6,182,212,0.5);background:rgba(6,182,212,0.12);color:#22d3ee;font-family:'Orbitron',sans-serif;font-size:0.75rem;font-weight:800;letter-spacing:2px;cursor:pointer;margin-bottom:16px;">
       NEXT →
     </button>
+    <button onclick="fbJoinVerifyCode(true)" style="width:100%;padding:12px;border-radius:10px;border:1px solid rgba(242,193,78,0.5);background:rgba(242,193,78,0.08);color:#f2c14e;font-family:'Orbitron',sans-serif;font-size:0.65rem;font-weight:800;letter-spacing:2px;cursor:pointer;margin-bottom:12px;">
+      I'M THE FACILITATOR (LAPTOP)
+    </button>
     <button onclick="document.getElementById('fbJoinOverlay').style.display='none'" style="width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);background:transparent;color:rgba(255,255,255,0.35);font-size:0.65rem;cursor:pointer;">
       Open as Host (Teacher) instead
     </button>
@@ -6180,6 +6404,18 @@ window.fbToggleViewers = function() {
     <div style="font-size:0.6rem;color:#64748b;margin-bottom:24px;">Choose the nation you represent</div>
     <div id="fbNationPicker" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px;"></div>
     <div style="font-size:0.55rem;color:#334155;">You can still see all nations — this just identifies you to the host.</div>
+  </div>
+
+  <!-- Step 3: Facilitator PIN -->
+  <div id="fbJoinStep3" style="display:none;text-align:center;max-width:420px;padding:40px 32px;width:100%;">
+    <div style="font-family:'Orbitron',sans-serif;font-size:1rem;font-weight:900;color:#e2e8f0;letter-spacing:2px;margin-bottom:6px;">FACILITATOR SIGN IN</div>
+    <div style="font-size:0.7rem;color:#a3afc2;margin-bottom:24px;">Enter the PIN shown on the host screen</div>
+    <label for="facPinInput" style="display:block;font-size:0.65rem;color:#94a3b8;margin-bottom:8px;letter-spacing:1px;text-transform:uppercase;">PIN</label>
+    <input id="facPinInput" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-describedby="facPinMsg"
+      style="width:100%;padding:14px 16px;border-radius:10px;border:2px solid rgba(242,193,78,0.5);background:rgba(242,193,78,0.05);color:#e2e8f0;font-family:'JetBrains Mono',monospace;font-size:1.6rem;font-weight:800;text-align:center;letter-spacing:10px;outline:none;box-sizing:border-box;"
+      oninput="var b=document.getElementById('facPinBtn');b.removeAttribute('aria-disabled');b.style.opacity=''" onkeydown="if(event.key==='Enter')fbFacilitatorConnect()">
+    <p id="facPinMsg" role="alert" style="min-height:22px;margin:12px 0 14px;font-size:0.8rem;color:#ffb4a8;"></p>
+    <button id="facPinBtn" onclick="fbFacilitatorConnect()" style="width:100%;padding:14px;border-radius:10px;border:0;background:#f2c14e;color:#1a1305;font-family:'Orbitron',sans-serif;font-size:0.8rem;font-weight:800;letter-spacing:2px;cursor:pointer;">CONNECT</button>
   </div>
 
 </div>
@@ -6683,6 +6919,10 @@ window.fbToggleViewers = function() {
         <span id="fbCodeDisplay" style="font-family:'JetBrains Mono',monospace;font-size:0.8rem;font-weight:800;color:#34d399;letter-spacing:2px;"></span>
         <span style="font-size:0.6rem;color:var(--text-muted);">👁 <span id="fbViewerCount">0</span></span>
         <div id="fbViewerList" style="display:none;"></div>
+        <span style="font-size:0.65rem;color:var(--text-muted);">PIN:</span>
+        <span id="facPinDisplay" style="font-family:'JetBrains Mono',monospace;font-size:0.8rem;font-weight:800;color:#f2c14e;letter-spacing:2px;">1001</span>
+        <span id="facStatus" role="status" style="font-size:0.52rem;font-weight:700;letter-spacing:1px;color:#a3afc2;">WAITING</span>
+        <button onclick="facResetPin()" title="Make a new PIN and unlock" style="padding:2px 8px;border-radius:5px;border:1px solid rgba(242,193,78,0.4);background:rgba(242,193,78,0.08);color:#f2c14e;font-size:0.52rem;cursor:pointer;">New PIN</button>
         <button onclick="fbToggleViewers()" style="padding:2px 8px;border-radius:5px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.05);color:var(--text-muted);font-size:0.52rem;cursor:pointer;">Viewers</button>
         <button onclick="fbStopLive()" style="padding:2px 8px;border-radius:5px;border:1px solid rgba(239,68,68,0.3);background:rgba(239,68,68,0.08);color:#f87171;font-size:0.52rem;cursor:pointer;">⏹ End</button>
       </div>
