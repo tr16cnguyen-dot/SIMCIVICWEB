@@ -6323,6 +6323,84 @@ header{background:linear-gradient(#141d2e,#0f1726) !important;border-bottom:2px 
 .table-legend{color:#a3afc2 !important}
 :focus-visible{outline:3px solid #f2c14e !important;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.sb-row{transition:none !important}*{animation-duration:.01ms !important}}
+
+/* ═══ Scoreboard cards ═══ */
+.sbc-wrap{position:relative;width:100%}
+.sbc-card{position:absolute;top:0;left:0;box-sizing:border-box;padding:16px;cursor:pointer;color:var(--text);overflow:hidden;
+  background:linear-gradient(#1a2335,#121a28);border:1px solid #2c3a52;border-top:4px solid var(--c,#f2c14e);
+  clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,0 100%);transition:transform .8s cubic-bezier(.3,1.2,.5,1)}
+.sbc-card:hover{background:linear-gradient(#202c44,#18223a)}
+.sbc-card.sb-rank-1{border-color:#f2c14e;border-top-color:var(--c)}
+.sbc-card.sbc-sel{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c),inset 0 -50px 70px -40px var(--c)}
+.sbc-head{display:flex;align-items:center;gap:10px}
+.sbc-id{min-width:0;flex:1}
+.sbc-name{font-family:'Chakra Petch',system-ui,sans-serif;font-weight:700;font-size:1.15rem;line-height:1.15}
+.sbc-theme{font-size:.62rem;color:#a3afc2;letter-spacing:.06em}
+.sbc-score{margin:10px 0 12px;line-height:1}
+.sbc-score .score-val{font-size:2.9rem !important}
+.sbc-meters{display:flex;flex-direction:column;gap:7px}
+.sbc-meter{display:flex;align-items:center;gap:8px;font-size:.7rem;color:#a3afc2}
+.sbc-ml{width:58px}
+.sbc-track{flex:1;height:8px;background:#0b111c;border:1px solid #2c3a52}
+.sbc-fill{display:block;height:100%;background:var(--c)}
+.sbc-mv{width:46px;text-align:right;color:#e8edf6;font-family:'JetBrains Mono',monospace;font-size:.75rem}
+.sbc-bad .sbc-fill{background:#ff6b6b}.sbc-bad .sbc-mv{color:#ff9d93;font-weight:700}
+.sbc-stack .sbc-meters{display:grid;grid-template-columns:1fr 1fr;gap:7px 18px}
+.sbc-stack .sbc-score{margin:8px 0}
+.sbc-stack .sbc-score .score-val{font-size:2.3rem !important}
+.sbc-card .city-team-members,.sbc-card .city-card-pick{margin-top:8px}
+.sbc-edit{margin-top:20px;padding:18px 22px;background:linear-gradient(#141d2e,#0f1726);border:1px solid #2c3a52;border-top:3px solid var(--c,#f2c14e)}
+.sbc-edit-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:12px}
+.sbc-edit-head h3{margin:0;font-family:'Chakra Petch',system-ui,sans-serif;font-size:1.2rem;letter-spacing:.05em}
+.sbc-edit-head span{font-size:.72rem;color:#a3afc2}
+.sbc-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.sbc-field{display:flex;flex-direction:column;gap:4px}
+.sbc-fl{font-family:'Chakra Petch',system-ui,sans-serif;font-size:.72rem;letter-spacing:.08em;color:#a3afc2;text-transform:uppercase}
+.sbc-fl em{font-style:normal;opacity:.7}
+.sbc-field input{min-height:48px;box-sizing:border-box;width:100%;padding:0 12px;border:1px solid #3a4a66;background:#0b111c;color:#e8edf6;font-size:1.25rem;font-family:'Chakra Petch',system-ui,sans-serif;font-weight:600}
+@media (prefers-reduced-motion:reduce){.sbc-card{transition:none}}
+
+/* ═══ Slim header ═══ */
+.hdr-menu-wrap{position:relative;margin-left:4px}
+.hdr-menu-btn{min-height:44px;padding:0 16px;border:1px solid #3a4a66;background:#18233a;color:#e8edf6;font-family:'Chakra Petch',system-ui,sans-serif;font-size:.75rem;font-weight:700;letter-spacing:.12em;cursor:pointer}
+.hdr-menu{position:absolute;right:0;top:calc(100% + 8px);z-index:900;min-width:230px;display:flex;flex-direction:column;gap:8px;padding:14px;background:linear-gradient(#1a2335,#101828);border:1px solid #f2c14e;border-top:4px solid #f2c14e;box-shadow:0 10px 40px #000}
+.hdr-menu[hidden]{display:none}
+.hdr-menu button{width:100%;min-height:44px;margin:0 !important;justify-content:flex-start;text-align:left}
+.hdr-menu .last-update{display:block !important;padding:0 2px 6px;border-bottom:1px solid #2c3a52;text-align:left}
+.sbc-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:1rem}
+.hdr-menu #btnFullscreenApp::after{content:' FULLSCREEN';margin-left:8px;font-family:'Chakra Petch',system-ui,sans-serif;font-size:.58rem;letter-spacing:1px;font-weight:800}
+
+/* ═══ HUD layout ═══ */
+.hud-clock{display:flex;flex-direction:column;align-items:center;line-height:1}
+.hud-round{font-family:'Chakra Petch',system-ui,sans-serif;font-size:.7rem;letter-spacing:.22em;color:#a3afc2}
+.hud-time-row{display:flex;align-items:center;gap:10px;margin-top:2px}
+.hud-time{font-family:'Chakra Petch',system-ui,sans-serif;font-weight:700;font-size:2.3rem;color:#e8edf6;font-variant-numeric:tabular-nums}
+.hud-timer-btn,.hud-mini,.hud-tools-btn,.hud-undo{min-height:40px;padding:0 14px;border:1px solid #3a4a66;background:#18233a;color:#e8edf6;font-family:'Chakra Petch',system-ui,sans-serif;font-weight:700;font-size:.72rem;letter-spacing:.12em;cursor:pointer}
+.hud-undo:disabled{opacity:.4;cursor:default}
+.hud-mini{min-height:34px;font-size:.62rem;margin-left:auto}
+.hud-mini + .hud-mini{margin-left:0}
+body.hud-layout:not(.hud-tools) #scoreboardControls,
+body.hud-layout:not(.hud-tools) .hud-tool{display:none !important}
+body.hud-layout #scoreboardCard{background:transparent !important;border:0 !important;padding:0 !important;box-shadow:none !important}
+body.hud-layout #scoreboardCard > .section-header,
+body.hud-layout #scoreboardCard > .btn-fullscreen,
+body.hud-layout #scoreboardCard .table-legend{display:none !important}
+body.hud-layout #scoreboardBody{display:block !important}
+body.hud-layout #scoreboardMain{padding-bottom:96px !important}
+body.hud-layout .main-sections{flex:1 1 auto;min-width:0}
+.hud-footer{position:fixed;left:0;right:0;bottom:0;z-index:800;display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:12px 24px;
+  background:linear-gradient(#0f1726,#0b111c);border-top:2px solid #2c3a52;box-shadow:0 -8px 30px rgba(0,0,0,.5)}
+.hud-rel{display:flex;flex-wrap:nowrap;overflow:hidden;align-items:center;gap:8px;flex:1 1 420px;min-width:0}
+.hud-lbl{font-family:'Chakra Petch',system-ui,sans-serif;font-size:.68rem;letter-spacing:.18em;color:#a3afc2}
+#hudRelChips{display:flex;flex-wrap:nowrap;gap:6px;overflow:hidden}
+.hud-chip{white-space:nowrap}
+.hud-chip{border:1px solid #3a4a66;background:#141d2e;padding:4px 10px;font-size:.72rem;font-variant-numeric:tabular-nums}
+.hud-alert{flex:1 1 240px;color:#ffb4a8;font-size:.8rem}
+.hud-alert-ok{color:#7be8a5}
+.hud-apply{min-height:52px;padding:0 34px;border:0;background:#f2c14e;color:#1a1305;font-family:'Chakra Petch',system-ui,sans-serif;font-size:1.05rem;font-weight:700;letter-spacing:.12em;cursor:pointer;clip-path:polygon(14px 0,100% 0,calc(100% - 14px) 100%,0 100%)}
+.hud-apply:hover{background:#ffd470}
+body.viewer-mode .hud-apply,body.viewer-mode .hud-undo,body.viewer-mode .hud-tools-btn,body.viewer-mode .hud-timer-btn{display:none}
+@media (max-width:700px){#hudClock{order:-1;flex-direction:row;gap:10px;width:100%;justify-content:center}.hud-round{font-size:.6rem}.hud-time{font-size:1.6rem}.hud-rel{display:none}.hud-footer{padding:10px 12px}.hud-rel{display:none}.hud-apply{flex:1}body.hud-layout #scoreboardMain{padding-bottom:140px !important}}
 </style>
 </head>
 <body>
@@ -6871,10 +6949,15 @@ header{background:linear-gradient(#141d2e,#0f1726) !important;border-bottom:2px 
       </div>
 
       <div class="header-spacer"></div>
-      <div class="last-update">
-        <span style="display:block;font-size:0.58rem;letter-spacing:1.5px;color:var(--text-muted);">LAST UPDATE</span>
-        <span class="time" id="lastUpdateTime">—</span>
+      <div id="hudClock" class="hud-clock">
+        <div class="hud-round" id="hudRound">ROUND 1 OF 5</div>
+        <div class="hud-time-row">
+          <span class="hud-time" id="hudTime" role="timer" aria-live="off">05:00</span>
+          <button id="hudTimerBtn" class="hud-timer-btn" onclick="hudToggleTimer()" aria-label="Start timer">START</button>
+        </div>
       </div>
+      <div class="header-spacer"></div>
+      
       <div id="activeLicenseBadge" title="The license key this session is running under" style="display:none;align-items:center;gap:5px;padding:4px 11px;border-radius:20px;border:1px solid rgba(219,166,66,0.4);background:rgba(219,166,66,0.1);font-family:'Orbitron',sans-serif;font-size:0.58rem;font-weight:800;letter-spacing:0.5px;color:#f0c060;">
         🔑 <span id="activeLicenseBadgeText">—</span>
       </div>
@@ -6895,16 +6978,10 @@ header{background:linear-gradient(#141d2e,#0f1726) !important;border-bottom:2px 
         font-size:0.65rem; color:var(--green); font-weight:600;
         opacity:0; transition:opacity 0.4s; letter-spacing:0.5px;
       ">✓ Saved</span>
-      <button class="btn-manual-save" id="btnManualSave" onclick="manualSave()">💾 Save</button>
-      <button class="btn-load-save" id="btnLoadSave" onclick="showSaveSlots()">📂 Saves</button>
-      <button class="btn-fullscreen-app" id="btnFullscreenApp" onclick="toggleAppFullscreen()" title="Toggle fullscreen">⛶</button>
-      <button id="btnEndGame" onclick="showEndGame()" style="
-        padding:5px 14px;border-radius:7px;font-family:'Orbitron',sans-serif;font-size:0.58rem;
-        font-weight:800;letter-spacing:1px;cursor:pointer;border:1px solid rgba(239,68,68,0.5);
-        background:rgba(239,68,68,0.12);color:#f87171;transition:all 0.2s;
-      " onmouseover="this.style.background='rgba(239,68,68,0.25)'" onmouseout="this.style.background='rgba(239,68,68,0.12)'">
-        🏁 END GAME
-      </button>
+      
+      
+      
+      
       <button id="btnGoLive" onclick="fbGoLive()" style="
         padding:5px 14px;border-radius:7px;font-family:'Orbitron',sans-serif;font-size:0.58rem;
         font-weight:800;letter-spacing:1px;cursor:pointer;
@@ -6931,9 +7008,31 @@ header{background:linear-gradient(#141d2e,#0f1726) !important;border-bottom:2px 
         <button onclick="fbStopLive()" style="padding:2px 8px;border-radius:5px;border:1px solid rgba(239,68,68,0.3);background:rgba(239,68,68,0.08);color:#f87171;font-size:0.52rem;cursor:pointer;">⏹ End</button>
       </div>
 
-      <button class="btn-reset" id="btnReset" onclick="confirmReset()">↺ RESET</button>
-      <button class="page-tab" id="tabDraft" onclick="switchPage('draft')" style="margin-left:8px;border-color:rgba(168,85,247,0.4);color:#c084fc;">🎯 Team Draft</button>
-      <button class="page-tab" id="tabViewer" onclick="switchPage('viewer')" style="border-color:rgba(6,182,212,0.4);color:var(--cyan);">📺 Viewer Mode</button>
+      
+      
+      
+      <div class="hdr-menu-wrap">
+        <button id="btnHdrMenu" class="hdr-menu-btn" aria-haspopup="true" aria-expanded="false" aria-controls="hdrMenu" onclick="toggleHdrMenu(event)">MENU ▾</button>
+        <div id="hdrMenu" class="hdr-menu" role="menu" hidden>
+          <div class="last-update">
+        <span style="display:block;font-size:0.58rem;letter-spacing:1.5px;color:var(--text-muted);">LAST UPDATE</span>
+        <span class="time" id="lastUpdateTime">—</span>
+      </div>
+          <button class="btn-manual-save" id="btnManualSave" onclick="manualSave()">💾 Save</button>
+          <button class="btn-load-save" id="btnLoadSave" onclick="showSaveSlots()">📂 Saves</button>
+          <button class="btn-fullscreen-app" id="btnFullscreenApp" onclick="toggleAppFullscreen()" title="Toggle fullscreen">⛶</button>
+          <button class="page-tab" id="tabDraft" onclick="switchPage('draft')" style="margin-left:8px;border-color:rgba(168,85,247,0.4);color:#c084fc;">🎯 Team Draft</button>
+          <button class="page-tab" id="tabViewer" onclick="switchPage('viewer')" style="border-color:rgba(6,182,212,0.4);color:var(--cyan);">📺 Viewer Mode</button>
+          <button class="btn-reset" id="btnReset" onclick="confirmReset()">↺ RESET</button>
+          <button id="btnEndGame" onclick="showEndGame()" style="
+        padding:5px 14px;border-radius:7px;font-family:'Orbitron',sans-serif;font-size:0.58rem;
+        font-weight:800;letter-spacing:1px;cursor:pointer;border:1px solid rgba(239,68,68,0.5);
+        background:rgba(239,68,68,0.12);color:#f87171;transition:all 0.2s;
+      " onmouseover="this.style.background='rgba(239,68,68,0.25)'" onmouseout="this.style.background='rgba(239,68,68,0.12)'">
+        🏁 END GAME
+      </button>
+        </div>
+      </div>
       <!-- Persistent join code pill — shown when host goes live -->
       <div id="fbCodePill" style="display:none;align-items:center;gap:6px;padding:4px 12px;border-radius:20px;border:1px solid rgba(16,185,129,0.5);background:rgba(16,185,129,0.1);margin-left:4px;">
         <span style="font-size:0.48rem;color:#34d399;font-weight:700;letter-spacing:1px;font-family:'Orbitron',sans-serif;">JOIN CODE</span>
@@ -7000,11 +7099,18 @@ header{background:linear-gradient(#141d2e,#0f1726) !important;border-bottom:2px 
   </div>
 
   <div class="main-layout" id="scoreboardMain" style="display:flex;flex-direction:row;flex-wrap:nowrap;align-items:flex-start;gap:clamp(6px,0.5vw,16px);padding:clamp(6px,0.6vw,16px) clamp(6px,0.8vw,20px) 20px;width:100%;box-sizing:border-box;">
+    <div id="hudFooter" class="hud-footer">
+      <div class="hud-rel"><span class="hud-lbl">RELATIONS</span><span id="hudRelChips"></span></div>
+      <div id="hudAlert" class="hud-alert" role="status"></div>
+      <button class="hud-tools-btn" id="hudToolsBtn" onclick="hudToggleTools()" aria-expanded="false" aria-controls="summitWrap">ROUND TOOLS</button>
+      <button class="hud-undo" id="hudUndo" onclick="undoRound()">UNDO</button>
+      <button class="hud-apply" onclick="applyRound()">APPLY ROUND</button>
+    </div>
     <!-- ── Left: main sections ── -->
     <main class="main-sections">
 
     <!-- ─── GLOBAL SUMMIT ─── -->
-    <div style="display:flex;gap:10px;align-items:stretch;margin-bottom:2px;">
+    <div id="summitWrap" class="hud-tool" style="display:flex;gap:10px;align-items:stretch;margin-bottom:2px;">
       <!-- Big Summit Call Button -->
       <button id="btnGlobalSummit" onclick="callGlobalSummit()" style="
         flex:1;padding:16px 20px;border-radius:12px;cursor:pointer;
@@ -7050,12 +7156,12 @@ header{background:linear-gradient(#141d2e,#0f1726) !important;border-bottom:2px 
         <div class="sb-grid-wrap" id="scoreboardWrap">
           <div class="sb-grid" id="scoreboard"></div>
         </div>
-        <div class="table-legend">✏️ Click any value to edit &nbsp;•&nbsp; Press Enter to save &nbsp;•&nbsp; Nations ranked by overall health score</div>
+        <div class="table-legend">✏️ Tap a nation to edit its numbers below &nbsp;•&nbsp; Nations ranked by overall health score</div>
       </div>
     </div>
 
     <!-- ─── POLITICAL RELATIONS MATRIX ─── -->
-    <div class="section-card" id="relationsMatrixCard" style="border-color:rgba(168,85,247,0.2);background:linear-gradient(135deg,rgba(15,22,35,0.9),rgba(20,10,35,0.5));">
+    <div class="section-card hud-tool" id="relationsMatrixCard" style="border-color:rgba(168,85,247,0.2);background:linear-gradient(135deg,rgba(15,22,35,0.9),rgba(20,10,35,0.5));">
       <div class="section-header" onclick="toggleSection('relationsMatrixBody')" style="cursor:pointer;">
         <div class="section-header-left">
           <span class="section-icon">🕸️</span>
@@ -7074,7 +7180,7 @@ header{background:linear-gradient(#141d2e,#0f1726) !important;border-bottom:2px 
     </div>
 
     <!-- ─── MAP ITEMS ─── -->
-    <div class="section-card" style="margin-bottom:20px;border-color:rgba(16,185,129,0.25);background:linear-gradient(135deg,rgba(15,22,35,0.85),rgba(6,35,25,0.4));">
+    <div class="section-card hud-tool" style="margin-bottom:20px;border-color:rgba(16,185,129,0.25);background:linear-gradient(135deg,rgba(15,22,35,0.85),rgba(6,35,25,0.4));">
       <div class="section-header" onclick="toggleSection('mapItemsBody')" style="cursor:pointer;">
         <div class="section-header-left">
           <span class="section-icon">🗺️</span>
@@ -7233,7 +7339,7 @@ header{background:linear-gradient(#141d2e,#0f1726) !important;border-bottom:2px 
     </div>
 
     <!-- ─── ROUND HISTORY ─── -->
-    <div class="section-card" id="historyCard" style="display:none;">
+    <div class="section-card hud-tool" id="historyCard" style="display:none;">
       <div class="section-header" onclick="toggleSection('historyBody')">
         <div class="section-header-left">
           <span class="section-icon">📜</span>
@@ -7249,7 +7355,7 @@ header{background:linear-gradient(#141d2e,#0f1726) !important;border-bottom:2px 
       </div>
     </div>
     <!-- ─── ALLIANCE TREATIES ─── -->
-    <div class="section-card" id="allianceBoardCard" style="border-color:rgba(168,85,247,0.25);background:linear-gradient(135deg,rgba(15,22,35,0.85),rgba(20,10,35,0.4));">
+    <div class="section-card hud-tool" id="allianceBoardCard" style="border-color:rgba(168,85,247,0.25);background:linear-gradient(135deg,rgba(15,22,35,0.85),rgba(20,10,35,0.4));">
       <div class="section-header" onclick="toggleSection('allianceBoardBody')" style="cursor:pointer;">
         <div class="section-header-left">
           <span class="section-icon">📜</span>
@@ -7264,7 +7370,7 @@ header{background:linear-gradient(#141d2e,#0f1726) !important;border-bottom:2px 
     </div>
 
     <!-- ─── COUNTRY RULES ─── -->
-    <div class="section-card" style="border-color:rgba(180,120,30,0.25);background:linear-gradient(135deg,rgba(15,22,35,0.85),rgba(30,18,5,0.4));">
+    <div class="section-card hud-tool" style="border-color:rgba(180,120,30,0.25);background:linear-gradient(135deg,rgba(15,22,35,0.85),rgba(30,18,5,0.4));">
       <div class="section-header" onclick="toggleSection('rulesBody')" style="cursor:pointer;">
         <div class="section-header-left">
           <span class="section-icon">🔧</span>
@@ -7318,7 +7424,7 @@ header{background:linear-gradient(#141d2e,#0f1726) !important;border-bottom:2px 
     </main><!-- end main-sections -->
 
     <!-- ── Right: sidebar ── -->
-    <aside class="round-sidebar" style="display:flex;flex-direction:column;width:220px;min-width:180px;flex-shrink:0;flex-grow:0;gap:6px;position:sticky;top:60px;height:calc(100vh - 68px);max-height:calc(100vh - 68px);overflow-y:auto;overflow-x:hidden;padding-bottom:8px;scrollbar-width:thin;">
+    <aside class="round-sidebar hud-tool" style="display:flex;flex-direction:column;width:220px;min-width:180px;flex-shrink:0;flex-grow:0;gap:6px;position:sticky;top:60px;height:calc(100vh - 68px);max-height:calc(100vh - 68px);overflow-y:auto;overflow-x:hidden;padding-bottom:8px;scrollbar-width:thin;">
 
       <!-- Policy Cards -->
       <div class="sidebar-card" id="policyCardsCard">
@@ -8812,44 +8918,7 @@ function togglePoliticalColumn() {
     btn.style.color       = showPolitical ? '#c084fc'               : 'var(--text-muted)';
   }
 
-  const gridCols = getGridCols();
-
-  // Update header
-  const header = document.getElementById('sbHeaderRow');
-  if (header) {
-    header.style.gridTemplateColumns = gridCols;
-    const existingPH = header.querySelector('.sb-political-header');
-    if (showPolitical && !existingPH) {
-      const ph = document.createElement('div');
-      ph.className = 'sb-political-header';
-      ph.style.textAlign = 'center';
-      ph.innerHTML = `🏛️<br><span style="font-size:0.42rem;">rank</span>`;
-      header.appendChild(ph);
-    } else if (!showPolitical && existingPH) {
-      existingPH.remove();
-    }
-  }
-
-  // Update each city row — only add/remove political cell, don't touch the rest
-  CITIES.forEach(c => {
-    const row = sbRowMap[c.id];
-    if (!row) return;
-    row.style.gridTemplateColumns = gridCols;
-
-    const existing = row.querySelector('.sb-political-cell');
-    if (showPolitical && !existing) {
-      const polVal   = politicalRanks[c.id] ?? 50;
-      const polColor = polVal >= 70 ? '#10b981' : polVal >= 40 ? '#f59e0b' : '#ef4444';
-      const cell = document.createElement('div');
-      cell.className = 'sb-cell sb-cell-res sb-political-cell';
-      cell.innerHTML = `<button class="res-val-btn" onclick="editPoliticalRank('${c.id}',this)" title="Click to edit" style="color:${polColor};">
-        <span class="res-val" style="color:${polColor};">${polVal}%</span>
-      </button>`;
-      row.appendChild(cell);
-    } else if (!showPolitical && existing) {
-      existing.remove();
-    }
-  });
+  renderScoreboard();
 }
 let roundDescs  = {
   1: '8:15-8:45am — Plan, organize, record. Pick 1 city card.',
@@ -13354,10 +13423,85 @@ const MEDAL_CLASSES = ['rank-1-medal','rank-2-medal','rank-3-medal','rank-other'
 const sbRowMap = {}; // cityId → DOM row element
 let sbPrevRanks = {};
 
-function getGridCols() {
-  const pol = showPolitical ? ' 64px' : '';
-  return `52px minmax(160px,200px) 72px repeat(7, minmax(60px,1fr))${pol}`;
+
+
+// ═══ HUD layout (matches the mockup): header clock, footer bar, tools drawer ═══
+function hudToggleTools() {
+  const on = document.body.classList.toggle('hud-tools');
+  const b = document.getElementById('hudToolsBtn');
+  if (b) { b.setAttribute('aria-expanded', on ? 'true' : 'false'); b.textContent = on ? 'HIDE TOOLS' : 'ROUND TOOLS'; }
+  try { renderScoreboard(); } catch {}
 }
+function hudToggleTimer() {
+  const pause = document.getElementById('btnPause');
+  if (pause && pause.style.display !== 'none') pauseTimer(); else startTimer();
+  hudTick();
+}
+function hudTick() {
+  const t = document.getElementById('timerDisplay'), ht = document.getElementById('hudTime');
+  if (t && ht && ht.textContent !== t.textContent) ht.textContent = t.textContent;
+  const pause = document.getElementById('btnPause'), b = document.getElementById('hudTimerBtn');
+  if (b) {
+    const running = pause && pause.style.display !== 'none';
+    b.textContent = running ? 'PAUSE' : 'START';
+    b.setAttribute('aria-label', running ? 'Pause timer' : 'Start timer');
+  }
+  const rn = document.getElementById('roundNum'), hr = document.getElementById('hudRound');
+  const total = Math.max(5, Object.keys(roundDescs || {}).length);
+  if (rn && hr) hr.textContent = 'ROUND ' + rn.textContent + ' OF ' + total;
+  const u = document.getElementById('btnUndo'), hu = document.getElementById('hudUndo');
+  if (u && hu) hu.disabled = u.disabled;
+}
+function hudRenderFooter() {
+  const chips = document.getElementById('hudRelChips');
+  if (chips) {
+    const pairs = [];
+    for (let i = 0; i < CITIES.length; i++) for (let j = i + 1; j < CITIES.length; j++) {
+      const a = CITIES[i], b = CITIES[j];
+      pairs.push({ a, b, v: Math.round(getRelation(a.id, b.id)) });
+    }
+    pairs.sort((x, y) => x.v - y.v);
+    const tier = v => v >= 70 ? 'Allied' : v >= 50 ? 'Neutral' : v >= 30 ? 'Tense' : 'Hostile';
+    const col  = v => v >= 70 ? '#7be8a5' : v >= 50 ? '#e8edf6' : v >= 30 ? '#ffd23f' : '#ff9d93';
+    chips.innerHTML = pairs.slice(0, 3).map(p =>
+      `<span class="hud-chip" style="color:${col(p.v)}">${p.a.name}/${p.b.name} ${p.v}% ${tier(p.v)}</span>`).join('');
+  }
+  const al = document.getElementById('hudAlert');
+  if (al) {
+    const msgs = [];
+    CITIES.forEach(c => {
+      const v = id => data[c.id]?.[id]?.value ?? 0;
+      if (v('pollution') > 60) msgs.push(`${c.name} pollution above 60`);
+      if (v('food') < 30) msgs.push(`${c.name} food below 30`);
+      if (v('water') < 30) msgs.push(`${c.name} water below 30`);
+    });
+    al.textContent = msgs.length ? '⚠ ' + msgs.slice(0, 2).join(' · ') + (msgs.length > 2 ? ` (+${msgs.length - 2} more)` : '') : 'All nations in a safe range';
+    al.classList.toggle('hud-alert-ok', !msgs.length);
+  }
+  hudTick();
+}
+document.addEventListener('DOMContentLoaded', () => { document.body.classList.add('hud-layout'); });
+if (document.body) document.body.classList.add('hud-layout');
+setInterval(hudTick, 250);
+
+function toggleHdrMenu(e) {
+  if (e) e.stopPropagation();
+  const m = document.getElementById('hdrMenu'), b = document.getElementById('btnHdrMenu');
+  if (!m) return;
+  const open = m.hasAttribute('hidden');
+  if (open) m.removeAttribute('hidden'); else m.setAttribute('hidden','');
+  b.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+document.addEventListener('click', e => {
+  const m = document.getElementById('hdrMenu');
+  if (m && !m.hasAttribute('hidden') && !m.contains(e.target)) toggleHdrMenu();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { const m = document.getElementById('hdrMenu'); if (m && !m.hasAttribute('hidden')) { toggleHdrMenu(); document.getElementById('btnHdrMenu').focus(); } } });
+function getGridCols() { return ''; }   // kept for older callers; the card layout does not use grid columns
+
+let sbSelectedCity = null;   // nation whose numbers are open in the edit panel
+
+function selectSbCity(id) { sbSelectedCity = id; renderScoreboard(); }
 
 function initScoreboardRows() {
   const grid = document.getElementById('scoreboard');
@@ -13365,38 +13509,35 @@ function initScoreboardRows() {
   grid.innerHTML = '';
   Object.keys(sbRowMap).forEach(k => delete sbRowMap[k]);
 
-  const gridCols = getGridCols();
+  const wrap = document.createElement('div');
+  wrap.className = 'sbc-wrap';
+  wrap.id = 'sbBody';
+  grid.appendChild(wrap);
 
-  // Header
-  const header = document.createElement('div');
-  header.className = 'sb-header-row';
-  header.id = 'sbHeaderRow';
-  header.style.gridTemplateColumns = gridCols;
-  header.innerHTML = `
-    <div style="text-align:center;font-size:0.52rem;">RANK</div>
-    <div style="text-align:left;padding-left:8px;">CITY</div>
-    <div style="text-align:center;">⭐<br><span style="font-size:0.45rem;">pts</span></div>
-    ${RESOURCES.map(r => `<div style="text-align:center;">${r.icon}<br><span style="font-size:0.42rem;">${r.unit}</span></div>`).join('')}
-    ${showPolitical ? `<div class="sb-political-header" style="text-align:center;">🏛️<br><span style="font-size:0.42rem;">rank</span></div>` : ''}
-  `;
-  grid.appendChild(header);
-
-  // Body container
-  const body = document.createElement('div');
-  body.className = 'sb-body';
-  body.id = 'sbBody';
-  grid.appendChild(body);
-
-  // Create persistent rows
   CITIES.forEach(c => {
-    const row = document.createElement('div');
-    row.className = 'sb-row';
-    row.style.gridTemplateColumns = gridCols;
-    row.dataset.cityId = c.id;
-    body.appendChild(row);
-    sbRowMap[c.id] = row;
+    const card = document.createElement('div');
+    card.className = 'sbc-card';
+    card.dataset.cityId = c.id;
+    card.setAttribute('role', 'button');
+    card.tabIndex = 0;
+    card.addEventListener('click', () => selectSbCity(c.id));
+    card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectSbCity(c.id); } });
+    wrap.appendChild(card);
+    sbRowMap[c.id] = card;
   });
+
+  const panel = document.createElement('div');
+  panel.id = 'sbEditPanel';
+  panel.className = 'sbc-edit';
+  grid.appendChild(panel);
 }
+
+const SB_METERS = [
+  { id:'food', label:'Food', low:30 },
+  { id:'water', label:'Water', low:30 },
+  { id:'pollution', label:'Pollution', high:60 },
+  { id:'happiness', label:'Happy' },
+];
 
 function renderScoreboard() {
   let body = document.getElementById('sbBody');
@@ -13411,120 +13552,142 @@ function renderScoreboard() {
   const ranked = [...CITIES].map(c => ({ c, score: getCityScore(c.id) })).sort((a,b) => b.score - a.score);
   const newRanks = {};
   ranked.forEach(({ c }, i) => { newRanks[c.id] = i; });
+  if (!sbSelectedCity || !CITIES.find(c => c.id === sbSelectedCity)) sbSelectedCity = ranked[0].c.id;
 
-  // Measure row height for positioning
-  const ROW_H = 76; // px — fits city + wrapped smaller chips
-  const ROW_GAP = 3;
-  body.style.height = `${ranked.length * (ROW_H + ROW_GAP)}px`;
+  // Layout: five cards across on wide screens, one column on narrow ones
+  const W = body.clientWidth || (document.getElementById('scoreboard')?.clientWidth) || 1200;
+  const GAP = 14;
+  const wide = W >= 980;
+  const cols = wide ? CITIES.length : 1;
+  const cardW = Math.floor((W - GAP * (cols - 1)) / cols);
+  const cardH = wide ? 318 : 188;
+  body.classList.toggle('sbc-stack', !wide);
+  body.style.height = wide ? `${cardH}px` : `${ranked.length * (cardH + GAP) - GAP}px`;
 
   ranked.forEach(({ c, score }, i) => {
-    const row = sbRowMap[c.id];
-    if (!row) return;
-
-    const medalCls    = MEDAL_CLASSES[i] || 'rank-other';
+    const card = sbRowMap[c.id];
+    if (!card) return;
     const scoreColour = score > 0 ? 'score-pos' : score < 0 ? 'score-neg' : 'score-zero';
-    const isFirst     = i === 0;
-
-    // Rank change badge
     const prevRank = sbPrevRanks[c.id];
     let rankChangeHtml = '';
     if (prevRank !== undefined && prevRank !== i) {
       const moved = prevRank - i;
       rankChangeHtml = moved > 0
-        ? `<span class="rank-change rank-up">▲${moved}</span>`
-        : `<span class="rank-change rank-down">▼${Math.abs(moved)}</span>`;
+        ? `<span class="rank-change rank-up">▲ ${moved}</span>`
+        : `<span class="rank-change rank-down">▼ ${Math.abs(moved)}</span>`;
     }
 
-    // Team members + card pick
-    const members    = draftRosters?.[c.id] || [];
-    const cityRoles  = roleAssignments?.[c.id] || {};
+    const members   = draftRosters?.[c.id] || [];
+    const cityRoles = roleAssignments?.[c.id] || {};
     const membersHtml = members.length
       ? `<div class="city-team-members">${members.map(name => {
           const role = ROLES.find(r => r.id === cityRoles[name]);
           return `<span class="city-member-chip">${name}${role?`<span class="city-member-role">${role.icon}</span>`:''}</span>`;
         }).join('')}</div>` : '';
-
     const ccSt = (cityCardPicks?.[currentRound])?.[c.id];
     const pickedOpt = ccSt?.selected?.size
       ? (() => { for (const id of ccSt.selected) { const o = CITY_CARDS[c.id]?.options.find(x=>x.id===id); if(o) return o; } return null; })()
       : null;
     const cardPickHtml = pickedOpt
-      ? `<div class="city-card-pick" style="background:${pickedOpt.dot}22;color:${pickedOpt.dot};border-color:${pickedOpt.dot}44;">🃏 ${pickedOpt.name}</div>`
-      : '';
+      ? `<div class="city-card-pick" style="background:${pickedOpt.dot}22;color:${pickedOpt.dot};border-color:${pickedOpt.dot}44;">🃏 ${pickedOpt.name}</div>` : '';
 
-    // Resource cells
-    const resCells = RESOURCES.map(res => {
-      const d = data[c.id][res.id];
-      const val = d?.value ?? 0;
-      const prev = d?.prevValue ?? 0;
-      const delta = val - prev;
-      const deltaHtml = delta !== 0
-        ? `<span class="${delta>0?'delta-pos':'delta-neg'} res-delta">${delta>0?'+':''}${delta}</span>`
-        : '';
-      return `<div class="sb-cell sb-cell-res">
-        <button class="res-val-btn" onclick="startEdit('${c.id}','${res.id}',this)" title="Click to edit">
-          <span class="res-val">${fmt(val)}</span>
-          ${deltaHtml}
-        </button>
-      </div>`;
+    const dRes = (id) => data[c.id]?.[id];
+    const meters = SB_METERS.map(m => {
+      const val = dRes(m.id)?.value ?? 0;
+      const bad = (m.low != null && val < m.low) || (m.high != null && val > m.high);
+      return `<div class="sbc-meter${bad ? ' sbc-bad' : ''}"><span class="sbc-ml">${m.label}</span><span class="sbc-track"><span class="sbc-fill" style="width:${Math.max(0, Math.min(100, val))}%;"></span></span><span class="sbc-mv">${fmt(val)}${bad ? ' !' : ''}</span></div>`;
     }).join('');
 
-    // Political ranking cell — preserve existing, just update value
-    const polVal = politicalRanks[c.id] ?? 50;
-    const polColor = polVal >= 70 ? '#10b981' : polVal >= 40 ? '#f59e0b' : '#ef4444';
-
-    // Preserve political cell reference before innerHTML wipes it
-    const existingPolCell = row.querySelector('.sb-political-cell');
-
-    row.innerHTML = `
-      <div class="sb-cell sb-cell-rank">
-        <span class="rank-medal ${medalCls}">${MEDALS[i] || (i+1)+'th'}</span>
+    const isSel = c.id === sbSelectedCity;
+    const summary = `${c.name}, rank ${i+1}, score ${fmt(score)}`;
+    card.setAttribute('aria-label', summary);
+    card.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+    card.className = `sbc-card${i === 0 ? ' sb-rank-1' : ''}${isSel ? ' sbc-sel' : ''}`;
+    card.style.setProperty('--c', c.color);
+    card.style.width = `${cardW}px`;
+    card.style.height = `${cardH}px`;
+    card.innerHTML = `
+      <div class="sbc-head">
+        <svg width="40" height="46" viewBox="0 0 48 56" aria-hidden="true"><path d="M24 2 L44 9 V28 C44 41 35 50 24 54 C13 50 4 41 4 28 V9 Z" fill="${c.color}" stroke="#0b111c" stroke-width="3"/><text x="24" y="35" text-anchor="middle" font-family="Chakra Petch, sans-serif" font-weight="700" font-size="24" fill="#0b111c">${i+1}</text></svg>
+        <div class="sbc-id"><div class="sbc-name">${c.icon} ${c.name}</div><div class="sbc-theme">${c.theme}</div></div>
         ${rankChangeHtml}
       </div>
-      <div class="sb-cell sb-cell-city">
-        <div class="city-cell-inner">
-          <div class="city-dot" style="background:${c.color};box-shadow:0 0 8px ${c.color};"></div>
-          <span class="city-emoji">${c.icon}</span>
-          <div class="city-name-block">
-            <span class="city-name">${c.name}</span>
-            <span class="city-theme">${c.theme}</span>
-            ${cardPickHtml}
-            ${membersHtml}
-          </div>
-        </div>
-      </div>
-      <div class="sb-cell">
-        <span class="score-val ${scoreColour}">${fmt(score)}</span>
-      </div>
-      ${resCells}
-    `;
-
-    // Restore / update political cell
-    if (showPolitical) {
-      const polVal   = politicalRanks[c.id] ?? 50;
-      const polColor = polVal >= 70 ? '#10b981' : polVal >= 40 ? '#f59e0b' : '#ef4444';
-      const cell = document.createElement('div');
-      cell.className = 'sb-cell sb-cell-res sb-political-cell';
-      cell.innerHTML = `<button class="res-val-btn" onclick="editPoliticalRank('${c.id}',this)" title="Click to edit" style="color:${polColor};">
-        <span class="res-val" style="color:${polColor};">${polVal}%</span>
-      </button>`;
-      row.appendChild(cell);
-    }
-
-    // Style for rank 1
-    row.className = `sb-row${isFirst ? ' sb-rank-1' : ''}`;
-    row.style.height = `${ROW_H}px`;
-    row.style.gridTemplateColumns = getGridCols();
-
-    // Physical slide to new position
-    const targetY = i * (ROW_H + ROW_GAP);
-    row.style.transform = `translateY(${targetY}px)`;
+      <div class="sbc-score"><span class="score-val ${scoreColour}">${fmt(score)}</span></div>
+      <div class="sbc-meters">${meters}</div>
+      ${cardPickHtml}${membersHtml}`;
+    const x = wide ? i * (cardW + GAP) : 0;
+    const y = wide ? 0 : i * (cardH + GAP);
+    card.style.transform = `translate(${x}px, ${y}px)`;
+    card.style.zIndex = (prevRank !== undefined && prevRank !== i) ? 2 : 1;
   });
 
-  // Update prevRanks
   sbPrevRanks = newRanks;
-  prevRanks = newRanks; // keep in sync for compatibility
+  prevRanks = newRanks;
+  renderSbEditPanel();
+  try { hudRenderFooter(); } catch {}
 }
+
+function renderSbEditPanel() {
+  const panel = document.getElementById('sbEditPanel');
+  if (!panel) return;
+  const c = CITIES.find(x => x.id === sbSelectedCity) || CITIES[0];
+  const score = getCityScore(c.id);
+  const ae = document.activeElement;
+  // While someone is typing here, refresh values in place instead of rebuilding
+  if (ae && panel.contains(ae) && ae.tagName === 'INPUT') {
+    panel.querySelectorAll('input[data-res]').forEach(inp => {
+      if (inp !== ae) inp.value = data[c.id]?.[inp.dataset.res]?.value ?? 0;
+    });
+    const t = document.getElementById('sbEditTitle');
+    if (t) t.textContent = `${c.icon} ${c.name} · SCORE ${fmt(score)}`;
+    return;
+  }
+  const fields = RESOURCES.map(res => {
+    const d = data[c.id]?.[res.id];
+    const val = d?.value ?? 0;
+    const delta = val - (d?.prevValue ?? 0);
+    const dHtml = delta !== 0 ? `<span class="${delta>0?'delta-pos':'delta-neg'}">${delta>0?'+':'−'}${Math.abs(delta)}</span>` : '';
+    return `<label class="sbc-field"><span class="sbc-fl">${res.name} <em>${res.unit}</em> ${dHtml}</span>
+      <input type="number" step="any" min="0" data-res="${res.id}" value="${val}"
+        onchange="sbEditCommit('${c.id}','${res.id}',this.value)" onkeydown="if(event.key==='Enter')this.blur()"></label>`;
+  }).join('');
+  const pol = showPolitical ? `<label class="sbc-field"><span class="sbc-fl">Political rank <em>%</em></span>
+      <input type="number" step="1" min="0" max="100" value="${politicalRanks[c.id] ?? 50}"
+        onchange="sbEditPolitical('${c.id}',this.value)" onkeydown="if(event.key==='Enter')this.blur()"></label>` : '';
+  panel.style.setProperty('--c', c.color);
+  panel.innerHTML = `
+    <div class="sbc-edit-head"><h3 id="sbEditTitle">${c.icon} ${c.name} · SCORE ${fmt(score)}</h3>
+      <span>Edit here. Press Enter or click away to save. The score updates as you type.</span>
+      <button class="hud-mini" onclick="togglePoliticalColumn()">${showPolitical ? 'Hide political rank' : 'Show political rank'}</button>
+      <button class="hud-mini" onclick="enterFullscreen('scoreboard')">Full screen</button></div>
+    <div class="sbc-fields">${fields}${pol}</div>`;
+}
+
+function sbEditCommit(cityId, resId, val) {
+  const n = parseFloat(val);
+  if (!isNaN(n) && n >= 0) {
+    data[cityId][resId] = data[cityId][resId] || {};
+    data[cityId][resId].value = round2(n);
+    save();
+  }
+  renderScoreboard();
+}
+
+function sbEditPolitical(cityId, val) {
+  const n = parseInt(val, 10);
+  if (!isNaN(n)) {
+    const before = politicalRanks[cityId] ?? 50;
+    politicalRanks[cityId] = Math.min(100, Math.max(0, n));
+    const delta = politicalRanks[cityId] - before;
+    if (delta !== 0) syncRelationsFromPolitical(cityId, delta);
+    savePoliticalRanks();
+    saveRelations(); syncPoliticalFromRelations();
+    renderRelationsMatrix();
+  }
+  renderScoreboard();
+}
+
+window.addEventListener('resize', () => { clearTimeout(window._sbResizeT); window._sbResizeT = setTimeout(() => { try { renderScoreboard(); } catch {} }, 150); });
 
 function editPoliticalRank(cityId, btn) {
   const input = document.createElement('input');
