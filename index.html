@@ -833,7 +833,7 @@ document.querySelectorAll('#navMenuDropdown button').forEach(function(b) {
   // carousel size — leaving only the genuinely high-resolution originals.
   const PILOT_FILES = [];
   PILOT_FILES.push('pilot-32.jpg', 'pilot-33.jpg', 'pilot-34.jpg');
-  for (let i = 35; i <= 59; i++) PILOT_FILES.push('pilot-' + i + '.jpg');
+  for (let i = 35; i <= 59; i++) { if (i === 50) continue; /* removed: was photo 19 */ PILOT_FILES.push('pilot-' + i + '.jpg'); }
   const PILOT_TOTAL = PILOT_FILES.length;
   let pilotIndex = 1;
   let pilotAutoTimer = null;
