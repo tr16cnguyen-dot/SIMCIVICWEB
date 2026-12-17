@@ -6363,7 +6363,7 @@ header{background:linear-gradient(#141d2e,#0f1726) !important;border-bottom:2px 
 /* ═══ Slim header ═══ */
 .hdr-menu-wrap{position:relative;margin-left:4px}
 .hdr-menu-btn{min-height:44px;padding:0 16px;border:1px solid #3a4a66;background:#18233a;color:#e8edf6;font-family:'Chakra Petch',system-ui,sans-serif;font-size:.75rem;font-weight:700;letter-spacing:.12em;cursor:pointer}
-.hdr-menu{position:absolute;right:0;top:calc(100% + 8px);z-index:900;min-width:230px;display:flex;flex-direction:column;gap:8px;padding:14px;background:linear-gradient(#1a2335,#101828);border:1px solid #f2c14e;border-top:4px solid #f2c14e;box-shadow:0 10px 40px #000}
+.hdr-menu{position:fixed;right:auto;z-index:10001;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px;padding:14px;background:linear-gradient(#1a2335,#101828);border:1px solid #f2c14e;border-top:4px solid #f2c14e;box-shadow:0 10px 40px #000}
 .hdr-menu[hidden]{display:none}
 .hdr-menu button{width:100%;min-height:44px;margin:0 !important;justify-content:flex-start;text-align:left}
 .hdr-menu .last-update{display:block !important;padding:0 2px 6px;border-bottom:1px solid #2c3a52;text-align:left}
@@ -13484,12 +13484,29 @@ document.addEventListener('DOMContentLoaded', () => { document.body.classList.ad
 if (document.body) document.body.classList.add('hud-layout');
 setInterval(hudTick, 250);
 
+function hdrMenuPlace() {
+  const m = document.getElementById('hdrMenu'), b = document.getElementById('btnHdrMenu');
+  if (!m || !b || m.hasAttribute('hidden')) return;
+  if (m.parentElement !== document.body) document.body.appendChild(m);   // escape the header so it is placed against the screen
+  const r = b.getBoundingClientRect(), pad = 8;
+  const w = Math.min(260, window.innerWidth - pad * 2);
+  m.style.width = w + 'px';
+  let left = r.right - w;
+  left = Math.max(pad, Math.min(left, window.innerWidth - w - pad));
+  let top = r.bottom + 8;
+  if (top > window.innerHeight - 160) top = pad;               // not enough room below: open from the top of the screen
+  m.style.left = left + 'px';
+  m.style.top = top + 'px';
+  m.style.maxHeight = (window.innerHeight - top - pad) + 'px';
+}
+window.addEventListener('resize', hdrMenuPlace);
+window.addEventListener('scroll', hdrMenuPlace, true);
 function toggleHdrMenu(e) {
   if (e) e.stopPropagation();
   const m = document.getElementById('hdrMenu'), b = document.getElementById('btnHdrMenu');
   if (!m) return;
   const open = m.hasAttribute('hidden');
-  if (open) m.removeAttribute('hidden'); else m.setAttribute('hidden','');
+  if (open) { m.removeAttribute('hidden'); hdrMenuPlace(); } else m.setAttribute('hidden','');
   b.setAttribute('aria-expanded', open ? 'true' : 'false');
 }
 document.addEventListener('click', e => {
